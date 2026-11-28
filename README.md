@@ -27,6 +27,18 @@
 
 ---
 
+## Documentation
+
+Full guides live in [`docs/`](docs/README.md):
+
+| Guide | Topics |
+| --- | --- |
+| [**Getting Started**](docs/getting-started.md) | Docker/Postgres setup, demos, Control Room walkthrough, live Claude API, evals, load testing, troubleshooting |
+| [**Architecture & Roadmap**](docs/architecture.md) | Design principles, system topology, crate layout, durable execution, and multi-phase roadmap |
+| [**Security & Compliance**](docs/security-and-compliance.md) | Threat model, MNPI labels, taint lockouts, restricted-entity screening, SSRF/symlink defenses, sandboxes, audit trail |
+| [**Roles, Tools & MCP**](docs/roles-and-mcp.md) | Custom `CADRE_ROLES` JSON schema, built-in tool catalog, stdio MCP server config (`CADRE_MCP_CONFIG`) |
+| [**Control Room API, CLI & Config**](docs/api-and-cli.md) | Full HTTP API reference with examples, CLI reference, authentication, and all `CADRE_*` env vars |
+
 ## Contents
 
 - [Quick start](#quick-start)

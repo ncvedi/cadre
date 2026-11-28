@@ -1,5 +1,7 @@
 # Cadre Architecture & Roadmap
 
+[← Docs Index](README.md) · [Getting Started](getting-started.md) · [Security & Compliance →](security-and-compliance.md)
+
 Cadre is a self-hostable orchestration platform for running persistent, multi-agent Claude swarms organized like an operating department: managers decompose goals into verifiable subtasks, workers execute in isolated sandboxes, and independent reviewers verify outputs before anything closes or merges. Every external call, data boundary, budget limit, and human approval gate is enforced in deterministic Rust code rather than prompts.
 
 ---
