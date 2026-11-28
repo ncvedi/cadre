@@ -3,7 +3,8 @@
 **A governed agent swarm that keeps a source-verified model of the world, watches it continuously, and turns changes into checked, calibrated, decision-ready research. Self-hosted Rust, built for regulated investment firms.**
 
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
-[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-d4a853)](https://ncvedi.github.io/cadre/)
+[![Website](https://img.shields.io/badge/website-live-5b8cff)](https://ncvedi.github.io/cadre/)
+[![Docs](https://img.shields.io/badge/docs-mdBook-d4a853)](https://ncvedi.github.io/cadre/docs/)
 [![Rust](https://img.shields.io/badge/rust-1.87%2B-orange?logo=rust)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -52,7 +53,7 @@ See [Research, Coverage & Decisions](docs/research-and-decisions.md) and [Operat
 
 ## Documentation
 
-Browse the hosted documentation at **[ncvedi.github.io/cadre](https://ncvedi.github.io/cadre/)** or read the Markdown source in [`docs/`](docs/README.md):
+Browse the **[Cadre Website](https://ncvedi.github.io/cadre/)** and hosted documentation at **[ncvedi.github.io/cadre/docs](https://ncvedi.github.io/cadre/docs/)**, or read the Markdown source in [`docs/`](docs/README.md):
 
 | Guide | Topics |
 | --- | --- |

@@ -1,5 +1,6 @@
 /target
 /book
+/dist
 /.cadre
 /.claude
 *.log

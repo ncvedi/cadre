@@ -1,9 +1,10 @@
-name: Deploy Docs
+name: Deploy Site & Docs
 
 on:
   push:
     branches: [main]
     paths:
+      - "site/**"
       - "docs/**"
       - "book.toml"
       - ".github/workflows/docs.yml"
@@ -35,10 +36,18 @@ jobs:
       - name: Build mdBook
         run: mdbook build
 
+      - name: Assemble site + docs bundle
+        run: |
+          rm -rf dist
+          mkdir -p dist/docs dist/screenshots
+          cp -r site/* dist/
+          cp -r docs/screenshots/* dist/screenshots/
+          cp -r book/* dist/docs/
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./book
+          path: ./dist
 
   deploy:
     environment:

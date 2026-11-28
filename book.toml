@@ -15,7 +15,7 @@ preferred-dark-theme = "ayu"
 git-repository-url = "https://github.com/ncvedi/cadre"
 git-repository-icon = "fa-github"
 edit-url-template = "https://github.com/ncvedi/cadre/edit/main/{path}"
-site-url = "/cadre/"
+site-url = "/cadre/docs/"
 additional-css = ["docs/theme/custom.css"]
 
 [output.html.fold]
