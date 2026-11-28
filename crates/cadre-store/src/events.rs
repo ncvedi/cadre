@@ -64,6 +64,20 @@ impl NewEvent {
     }
 }
 
+pub(crate) fn event_row(r: &sqlx::postgres::PgRow) -> Result<Event> {
+    Ok(Event {
+        id: r.try_get("id")?,
+        project_id: r.try_get("project_id")?,
+        task_id: r.try_get("task_id")?,
+        agent_id: r.try_get("agent_id")?,
+        actor: r.try_get("actor")?,
+        kind: r.try_get("kind")?,
+        classification: Classification::from_i16(r.try_get("classification")?),
+        payload: r.try_get("payload")?,
+        created_at: r.try_get("created_at")?,
+    })
+}
+
 pub(crate) async fn insert_event(conn: &mut PgConnection, ev: &NewEvent) -> Result<i64> {
     let id: i64 = sqlx::query_scalar(
         "INSERT INTO events (project_id, task_id, agent_id, actor, kind, classification, payload)
@@ -120,21 +134,7 @@ impl Store {
         .bind(limit)
         .fetch_all(&self.pool)
         .await?;
-        rows.iter()
-            .map(|r| {
-                Ok(Event {
-                    id: r.try_get("id")?,
-                    project_id: r.try_get("project_id")?,
-                    task_id: r.try_get("task_id")?,
-                    agent_id: r.try_get("agent_id")?,
-                    actor: r.try_get("actor")?,
-                    kind: r.try_get("kind")?,
-                    classification: Classification::from_i16(r.try_get("classification")?),
-                    payload: r.try_get("payload")?,
-                    created_at: r.try_get("created_at")?,
-                })
-            })
-            .collect()
+        rows.iter().map(event_row).collect()
     }
 
     pub async fn count_events(&self, project_id: Uuid, kind: Option<&str>) -> Result<i64> {

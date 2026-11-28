@@ -166,4 +166,13 @@ impl Store {
             })
             .collect()
     }
+
+    pub async fn set_outbox_label(&self, id: i64, label: Classification) -> Result<()> {
+        sqlx::query("UPDATE outbox SET classification = $2 WHERE id = $1")
+            .bind(id)
+            .bind(label.as_i16())
+            .execute(&self.pool)
+            .await?;
+        Ok(())
+    }
 }

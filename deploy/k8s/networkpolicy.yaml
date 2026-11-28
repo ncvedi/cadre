@@ -1,0 +1,24 @@
+# Deny by default. The control room accepts traffic only from the ingress
+# namespace; it may reach Postgres, DNS and HTTPS (model API, SEC EDGAR,
+# webhooks). Tighten the 443 rule to your egress proxy's address if you run one.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: cadre
+  namespace: cadre
+spec:
+  podSelector:
+    matchLabels: {app: cadre}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels: {kubernetes.io/metadata.name: ingress-nginx}
+      ports: [{port: 7878}]
+  egress:
+    - to:
+        - podSelector:
+            matchLabels: {app: cadre-postgres}
+      ports: [{port: 5432}]
+    - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - ports: [{port: 443, protocol: TCP}]

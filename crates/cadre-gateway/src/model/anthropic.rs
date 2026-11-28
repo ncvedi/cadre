@@ -106,28 +106,35 @@ impl ModelProvider for AnthropicProvider {
                 .await
                 .map_err(|e| ModelError::Server(format!("could not parse response: {e}")));
         }
-        let retry_after = resp
-            .headers()
-            .get("retry-after")
-            .and_then(|v| v.to_str().ok())
-            .and_then(|v| v.parse::<f64>().ok())
-            .map(Duration::from_secs_f64);
-        let should_retry = resp
-            .headers()
-            .get("x-should-retry")
-            .and_then(|v| v.to_str().ok())
-            .map(|v| v == "true");
-        let text = resp.text().await.unwrap_or_default();
-        Err(match status.as_u16() {
-            429 => ModelError::RateLimited { retry_after },
-            529 | 503 => ModelError::Overloaded,
-            408 | 409 => ModelError::Server(format!("{status}: {text}")),
-            s if s >= 500 => match should_retry {
-                Some(false) => ModelError::Client(format!("{status}: {text}")),
-                _ => ModelError::Server(format!("{status}: {text}")),
-            },
-            _ => ModelError::Client(format!("{status}: {text}")),
-        })
+        Err(error_from(resp).await)
+    }
+}
+
+/// Map a failed HTTP response from any Claude endpoint (first-party, Bedrock,
+/// Vertex) to a gateway error, honoring `retry-after` and `x-should-retry`.
+pub async fn error_from(resp: reqwest::Response) -> ModelError {
+    let status = resp.status();
+    let retry_after = resp
+        .headers()
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse::<f64>().ok())
+        .map(Duration::from_secs_f64);
+    let should_retry = resp
+        .headers()
+        .get("x-should-retry")
+        .and_then(|v| v.to_str().ok())
+        .map(|v| v == "true");
+    let text = resp.text().await.unwrap_or_default();
+    match status.as_u16() {
+        429 => ModelError::RateLimited { retry_after },
+        529 | 503 => ModelError::Overloaded,
+        408 | 409 => ModelError::Server(format!("{status}: {text}")),
+        s if s >= 500 => match should_retry {
+            Some(false) => ModelError::Client(format!("{status}: {text}")),
+            _ => ModelError::Server(format!("{status}: {text}")),
+        },
+        _ => ModelError::Client(format!("{status}: {text}")),
     }
 }
 

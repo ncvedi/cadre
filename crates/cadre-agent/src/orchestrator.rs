@@ -34,6 +34,8 @@ pub struct TickReport {
     pub reaped: usize,
     pub stalled: usize,
     pub expired_approvals: usize,
+    pub scheduled: usize,
+    pub forecasts_resolved: usize,
     pub started: usize,
     pub running: usize,
 }
@@ -47,6 +49,11 @@ pub struct Orchestrator {
     /// projects (used by demo, eval and load-test runs). `None` serves all.
     scope: Option<HashSet<Uuid>>,
     pub started_total: std::sync::atomic::AtomicU64,
+    delivery: Option<crate::delivery::Delivery>,
+    delivering: std::sync::atomic::AtomicBool,
+    ticks: std::sync::atomic::AtomicU64,
+    /// Woken by Postgres notifications (board changes, new metric points).
+    wake: tokio::sync::Notify,
 }
 
 impl Orchestrator {
@@ -67,6 +74,10 @@ impl Orchestrator {
             merging: Mutex::new(HashSet::new()),
             scope,
             started_total: Default::default(),
+            delivery: crate::delivery::Delivery::from_env(),
+            delivering: Default::default(),
+            ticks: Default::default(),
+            wake: tokio::sync::Notify::new(),
         })
     }
 
@@ -202,6 +213,48 @@ impl Orchestrator {
 
         report.expired_approvals = store.expire_approvals().await?.len();
 
+        // Scheduled triggers (morning brief, weekly red team, nightly risk pack).
+        // Only the unscoped (serving) orchestrator fires schedules.
+        if self.scope.is_none() {
+            report.scheduled = store.fire_due_schedules().await?.len();
+        }
+
+        // Score forecasts whose values have been published (every 20 ticks).
+        let n = self
+            .ticks
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        if n.is_multiple_of(20) {
+            report.forecasts_resolved = store.resolve_forecasts().await?.len();
+        }
+
+        // Seal settled audit events into the hash chain (and the write-once
+        // sink, if configured). Only the serving orchestrator seals.
+        if self.scope.is_none() && n.is_multiple_of(10) {
+            let sink = std::env::var("CADRE_AUDIT_SINK_DIR")
+                .ok()
+                .map(std::path::PathBuf::from);
+            if let Err(e) = store.seal_events(2.0, 5000, sink.as_deref()).await {
+                tracing::warn!(error = %e, "audit sealing failed");
+            }
+        }
+
+        // Outbox delivery runs in the background, one pass at a time.
+        if let Some(d) = self.delivery.clone() {
+            if !self
+                .delivering
+                .swap(true, std::sync::atomic::Ordering::AcqRel)
+            {
+                let me = self.clone();
+                tokio::spawn(async move {
+                    if let Err(e) = d.run_once(&me.deps.store).await {
+                        tracing::warn!(error = %e, "outbox delivery failed");
+                    }
+                    me.delivering
+                        .store(false, std::sync::atomic::Ordering::Release);
+                });
+            }
+        }
+
         for req in store.pending_spawn_requests().await? {
             let project = store.get_project(req.project_id).await?;
             let ok = self.deps.roles.get(&req.role).is_some()
@@ -288,11 +341,16 @@ impl Orchestrator {
                 if free == 0 {
                     break;
                 }
+                // The project cap is enforced in the database (across processes);
+                // `free` only bounds this process's own share.
                 let tasks = store
-                    .claim_batch(
+                    .claim_capped(
                         project.id,
+                        role_name,
+                        &role.model,
                         &role.claims,
                         role.clearance,
+                        project.max_agents.max(0) as i64,
                         free as i64,
                         s.lease_secs,
                     )
@@ -304,9 +362,6 @@ impl Orchestrator {
                     .iter()
                     .filter_map(|t| t.owner_agent.map(|a| (a, t.id, t.classification)))
                     .collect();
-                store
-                    .insert_agents(project.id, role_name, role.clearance, &role.model, &agents)
-                    .await?;
                 let mut running = self.running.lock().await;
                 for (agent_id, task_id, _) in agents {
                     let (handle, go) = self.spawn_agent(agent_id, role_name.clone(), task_id);
@@ -356,8 +411,58 @@ impl Orchestrator {
         }
     }
 
+    /// Listen for Postgres notifications: a board change wakes the dispatch
+    /// loop at once (the tick is only a fallback), and a new metric point
+    /// re-checks the thesis criteria that watch it.
+    fn listen(self: &Arc<Self>) {
+        let me = self.clone();
+        tokio::spawn(async move {
+            loop {
+                let mut listener =
+                    match sqlx::postgres::PgListener::connect_with(&me.deps.store.pool).await {
+                        Ok(l) => l,
+                        Err(e) => {
+                            tracing::warn!(error = %e, "could not LISTEN; falling back to polling");
+                            tokio::time::sleep(Duration::from_secs(10)).await;
+                            continue;
+                        }
+                    };
+                if let Err(e) = listener.listen_all(["cadre_board", "cadre_metric"]).await {
+                    tracing::warn!(error = %e, "LISTEN failed");
+                    tokio::time::sleep(Duration::from_secs(10)).await;
+                    continue;
+                }
+                loop {
+                    match listener.recv().await {
+                        Ok(n) if n.channel() == "cadre_metric" => {
+                            let v: serde_json::Value =
+                                serde_json::from_str(n.payload()).unwrap_or_default();
+                            let entity = v["entity"].as_str().and_then(|s| Uuid::parse_str(s).ok());
+                            let metric = v["metric"].as_str().map(str::to_string);
+                            if let Err(e) = me
+                                .deps
+                                .store
+                                .evaluate_criteria(None, entity, metric.as_deref())
+                                .await
+                            {
+                                tracing::warn!(error = %e, "criteria evaluation failed");
+                            }
+                            me.wake.notify_one();
+                        }
+                        Ok(_) => me.wake.notify_one(),
+                        Err(e) => {
+                            tracing::warn!(error = %e, "notification stream dropped; reconnecting");
+                            break;
+                        }
+                    }
+                }
+            }
+        });
+    }
+
     /// The main loop for `cadre serve`.
     pub async fn run(self: Arc<Self>, mut shutdown: watch::Receiver<bool>) -> Result<()> {
+        self.listen();
         let resumed = self.resume().await?;
         if resumed > 0 {
             tracing::info!(resumed, "resumed agents from the previous run");
@@ -375,6 +480,10 @@ impl Orchestrator {
             }
             tokio::select! {
                 _ = tokio::time::sleep(self.deps.settings.tick) => {}
+                _ = self.wake.notified() => {
+                    // Coalesce a burst of notifications into one tick.
+                    tokio::time::sleep(Duration::from_millis(25)).await;
+                }
                 _ = shutdown.changed() => break,
             }
         }

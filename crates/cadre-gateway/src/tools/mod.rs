@@ -6,7 +6,59 @@
 //! what it read, taints the agent when it read untrusted content, and writes an
 //! event. Policy lives here, in code, not in prompts.
 
+/// Define a tool from a name, description, input schema and body. The
+/// `screened` form marks a tool that writes content inside the platform.
+macro_rules! tool {
+    ($ty:ident, $name:literal, $desc:expr, $schema:expr, |$cx:ident, $input:ident| $body:block) => {
+        pub struct $ty;
+        #[async_trait]
+        impl Tool for $ty {
+            fn spec(&self) -> ToolSpec {
+                ToolSpec { name: $name.into(), description: $desc.into(), input_schema: $schema }
+            }
+            #[allow(unused_variables)]
+            async fn call(&self, $cx: &ToolCx<'_>, $input: Value) -> Result<ToolOutput> $body
+        }
+    };
+    // A tool that writes content inside the platform: its input is screened
+    // against the restricted list and a mention walls the agent off first.
+    (screened $ty:ident, $name:literal, $desc:expr, $schema:expr, |$cx:ident, $input:ident| $body:block) => {
+        pub struct $ty;
+        #[async_trait]
+        impl Tool for $ty {
+            fn spec(&self) -> ToolSpec {
+                ToolSpec { name: $name.into(), description: $desc.into(), input_schema: $schema }
+            }
+            fn screens_content(&self) -> bool {
+                true
+            }
+            #[allow(unused_variables)]
+            async fn call(&self, $cx: &ToolCx<'_>, $input: Value) -> Result<ToolOutput> $body
+        }
+    };
+    // A tool whose arguments leave the firm (a query to an outside service):
+    // they are screened against the restricted list and blocked on a match.
+    (egress $ty:ident, $name:literal, $desc:expr, $schema:expr, |$cx:ident, $input:ident| $body:block) => {
+        pub struct $ty;
+        #[async_trait]
+        impl Tool for $ty {
+            fn spec(&self) -> ToolSpec {
+                ToolSpec { name: $name.into(), description: $desc.into(), input_schema: $schema }
+            }
+            fn checks_restricted(&self) -> bool {
+                true
+            }
+            #[allow(unused_variables)]
+            async fn call(&self, $cx: &ToolCx<'_>, $input: Value) -> Result<ToolOutput> $body
+        }
+    };
+}
+
 pub mod builtin;
+pub mod coverage;
+pub mod decision;
+pub mod edgar;
+pub mod research;
 
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -100,6 +152,13 @@ pub struct ToolConfig {
     pub max_command_timeout: Duration,
     pub approval_ttl_secs: f64,
     pub http: reqwest::Client,
+    /// SEC EDGAR access. The SEC requires a User-Agent naming the requester
+    /// (`CADRE_SEC_USER_AGENT`, e.g. "Firm Research research@firm.example");
+    /// the EDGAR tools are disabled without it.
+    pub sec_http: Option<reqwest::Client>,
+    /// Treat EDGAR filing text as trusted (issuer-authored, legally liable).
+    /// Set `CADRE_EDGAR_TRUSTED=0` to taint readers like web content.
+    pub edgar_trusted: bool,
 }
 
 impl ToolConfig {
@@ -119,6 +178,20 @@ impl ToolConfig {
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(86_400.0),
             http,
+            sec_http: std::env::var("CADRE_SEC_USER_AGENT")
+                .ok()
+                .filter(|s| !s.trim().is_empty())
+                .and_then(|ua| {
+                    reqwest::Client::builder()
+                        .user_agent(ua)
+                        .timeout(Duration::from_secs(60))
+                        .redirect(reqwest::redirect::Policy::limited(3))
+                        .build()
+                        .ok()
+                }),
+            edgar_trusted: std::env::var("CADRE_EDGAR_TRUSTED")
+                .map(|v| v != "0")
+                .unwrap_or(true),
         }
     }
 
@@ -167,6 +240,13 @@ pub trait Tool: Send + Sync {
     fn checks_restricted(&self) -> bool {
         self.external()
     }
+    /// Writes content inside the platform (memory, messages, deliverables,
+    /// claims). A mention of a restricted entity does not block the write: it
+    /// raises the agent to the `restricted` label first, so the write and
+    /// everything after it is walled off with the restricted material.
+    fn screens_content(&self) -> bool {
+        false
+    }
     async fn call(&self, cx: &ToolCx<'_>, input: Value) -> anyhow::Result<ToolOutput>;
 }
 
@@ -176,12 +256,14 @@ pub fn role_permits(role: &RoleConfig, tool: &str) -> bool {
         .any(|t| t == tool || (t.ends_with('*') && tool.starts_with(&t[..t.len() - 1])))
 }
 
-fn restricted_hit(names: &[String], input: &Value) -> Option<String> {
-    let hay = input.to_string().to_lowercase();
-    names
-        .iter()
-        .find(|n| !n.trim().is_empty() && hay.contains(&n.to_lowercase()))
-        .cloned()
+fn restricted_hit(screen: &cadre_core::Screen, input: &Value) -> Option<String> {
+    screen.first_hit_json(input).map(|h| {
+        if h.term.eq_ignore_ascii_case(&h.entity) {
+            h.entity
+        } else {
+            format!("{} via {}", h.entity, h.term)
+        }
+    })
 }
 
 fn clip(s: &str, max: usize) -> String {
@@ -203,7 +285,13 @@ pub struct ToolGateway {
 impl ToolGateway {
     pub fn builtin() -> Self {
         let mut g = ToolGateway::default();
-        for t in builtin::all() {
+        for t in builtin::all()
+            .into_iter()
+            .chain(research::all())
+            .chain(coverage::all())
+            .chain(decision::all())
+            .chain(edgar::all())
+        {
             g.register(t);
         }
         g
@@ -275,10 +363,32 @@ impl ToolGateway {
                 "denied_role",
             ));
         }
-        let row = cx.store.get_agent(agent.agent_id).await?;
-
+        let mut row = cx.store.get_agent(agent.agent_id).await?;
+        let screen = if tool.checks_restricted() || tool.screens_content() {
+            cadre_core::Screen::new(&cx.store.restricted_terms(&agent.project).await?)
+        } else {
+            cadre_core::Screen::default()
+        };
+        if tool.screens_content() && row.max_label < Classification::Restricted {
+            if let Some(hit) = restricted_hit(&screen, input) {
+                cx.store
+                    .raise_agent_label(agent.agent_id, Classification::Restricted)
+                    .await?;
+                cx.store
+                    .log(
+                        NewEvent::new("restricted_mention", agent.actor())
+                            .project(agent.project.id)
+                            .task(agent.task.id)
+                            .agent(agent.agent_id)
+                            .label(Classification::Restricted)
+                            .payload(json!({"tool": name, "name": hit})),
+                    )
+                    .await?;
+                row.max_label = Classification::Restricted;
+            }
+        }
         if tool.checks_restricted() {
-            if let Some(hit) = restricted_hit(&agent.project.restricted_names, input) {
+            if let Some(hit) = restricted_hit(&screen, input) {
                 cx.store
                     .log(
                         NewEvent::new("restricted_blocked", agent.actor())
@@ -407,9 +517,10 @@ mod tests {
 
     #[test]
     fn restricted_names_match_case_insensitively() {
-        let names = vec!["Acme Corp".to_string()];
-        assert!(restricted_hit(&names, &json!({"body": "about ACME corp results"})).is_some());
-        assert!(restricted_hit(&names, &json!({"body": "nothing here"})).is_none());
+        let screen = cadre_core::Screen::from_names(&["Acme Corp".to_string(), "Meta".to_string()]);
+        assert!(restricted_hit(&screen, &json!({"body": "about ACME corp results"})).is_some());
+        assert!(restricted_hit(&screen, &json!({"body": "nothing here"})).is_none());
+        assert!(restricted_hit(&screen, &json!({"metadata": "the metadata"})).is_none());
     }
 
     #[test]

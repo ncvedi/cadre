@@ -23,7 +23,8 @@
 
 | Method & Path | Description |
 | --- | --- |
-| `GET /api/auth` | Returns `{"auth_required": bool, "authenticated": bool}` (exempt from 401) |
+| `GET /api/auth` | Returns `{"auth_required", "mode": "operators"\|"shared_token"\|"none", "authenticated", "operator"}` (exempt from 401) |
+| `GET /metrics` | Prometheus text: agents, tasks by state, spend, approvals, claims, forecasts, outbox, unsealed audit events, restricted blocks |
 | `GET /api/status` | Runtime status: running agents count, model provider, sandbox mode, version |
 | `GET /api/overview` | Firmwide portfolio rollup across all projects (metrics + running agent counts) |
 
@@ -64,6 +65,57 @@
 | `POST /api/samples/{task_id}` | `{"agree": true, "notes": "..."}` | Record a human spot-check verdict |
 | `GET /api/agents/{id}/steps` | — | Return every checkpointed step for durable session replay |
 | `POST /api/agents/{id}/stop` | — | Request graceful stop of one agent at its next step |
+
+#### Research substrate
+
+| Method & Path | Request Body / Query | Description |
+| --- | --- | --- |
+| `GET /api/entities` | `?q=` | Search entities by name, ticker or alias (all entities without `q`) |
+| `POST /api/entities` | `{"kind", "name", "ticker", "cik", "isin", "aliases": [], "parent_id"}` | Create or merge an entity |
+| `GET /api/entities/{id}` | — | Entity, recorded metrics, and its upstream and downstream graph (two hops) |
+| `GET /api/entities/{id}/metrics/{metric}` | `?as_of=RFC3339` | Bitemporal series as knowable at `as_of` |
+| `POST /api/edges` | `{"src", "dst", "kind", "weight", "source_id"}` | Add a typed edge (entity references by id, ticker or name) |
+| `POST /api/metrics` | `{"entity", "metric", "period_end", "value", "unit", "valid_at"}` | Feed an observation; thesis criteria watching it are re-checked at once |
+| `GET`, `POST /api/projects/{id}/sources` | `?q=` / `{"kind", "title", "content", "url", "entity", "published_at", "classification", "untrusted"}` | Search or add documents (MNPI detection on add) |
+| `GET /api/sources/{id}` | — | A stored document (clearance-checked) |
+| `GET /api/projects/{id}/claims` | `?q=` | Claims with verification status |
+| `GET /api/tasks/{id}/claims` | — | Claims a task recorded |
+
+#### Coverage
+
+| Method & Path | Request Body / Query | Description |
+| --- | --- | --- |
+| `POST /api/signals` | `{"kind", "entity", "payload", "source"}` | Inbound event; matching triggers create tasks |
+| `GET`, `POST /api/projects/{id}/triggers` | `{"name", "signal_kind", "filter", "template", "cooldown_secs", "schedule_secs"}` | List or create triggers |
+| `POST /api/triggers/{id}` | `{"enabled": false}` | Enable or disable a trigger |
+| `GET`, `POST /api/projects/{id}/theses` | `{"title", "statement", "mechanism", "positions", "premortem", "confidence", "criteria": [...]}` | List or create theses with KPIs and kill criteria |
+| `GET`, `POST /api/theses/{id}` | `{"confidence", "status", "note"}` | Read or update a thesis (audited) |
+| `POST /api/theses/{id}/evaluate` | — | Re-check its criteria now |
+| `GET /api/projects/{id}/changes` | `?since_hours=24` | The morning digest |
+
+#### Decisions & risk
+
+| Method & Path | Request Body / Query | Description |
+| --- | --- | --- |
+| `GET /api/projects/{id}/forecasts` | `?status=open\|resolved` | Forecast ledger |
+| `GET /api/calibration` | `?project=` | Calibration by role and model |
+| `GET`, `POST /api/routes` | `{"role", "task_kind", "model", "reason"}` | Model routes chosen from calibration |
+| `GET`, `POST /api/books` | `{"name", "nav", "settings"}` | Books and risk settings (margin rates, participation, limits) |
+| `POST /api/books/{name}/positions` | `[{"instrument", "quantity", "price", "beta", "adv", "themes", "option_type", "delta", "gamma", "vega", ...}]` | Replace a book's positions |
+| `GET /api/books/{name}/risk` | — | Risk pack (JSON and rendered text) |
+| `GET`, `POST /api/scenarios` | `{"name", "description", "shocks": {"market", "themes": {...}, "vol"}}` | Stress scenarios (built-in AI-infrastructure set when none are stored) |
+
+#### Institutional controls
+
+| Method & Path | Request Body / Query | Description |
+| --- | --- | --- |
+| `GET`, `POST /api/operators` | `{"name", "role", "clearance"}` | List or create operators (admin); the token is returned once |
+| `POST /api/operators/{name}/active` | `{"enabled": false}` | Disable or re-enable an operator |
+| `GET`, `POST /api/wall-crossings` | `?project=` / `{"operator", "project_id", "reason"}` | List or record wall crossings (compliance) |
+| `POST /api/wall-crossings/{id}/end` | — | End a crossing |
+| `GET /api/audit/verify` | — | Recompute the audit hash chain |
+
+Write permissions by role are listed in [Operations](operations.md#operators-roles-and-clearances).
 
 ### Example API Calls
 
@@ -129,8 +181,22 @@ cadre events <project-id> [--limit 50]
 cadre roles
 
 cadre demo [--code] [--agents N] [--items N] [--real]
-cadre eval --suite FILE [--model mock|anthropic]
+cadre eval --suite FILE [--model mock|anthropic] [--report bench/run.json]
 cadre loadtest [--agents N] [--tasks N] [--latency-ms N]
+
+cadre operator add NAME --role viewer|analyst|pm|compliance|admin [--clearance confidential]
+cadre operator list | disable NAME | enable NAME
+cadre wall cross OPERATOR --project <id> --reason TEXT
+cadre wall end <crossing-id>
+cadre wall list [--project <id>]
+cadre audit verify
+cadre audit seal [--sink DIR]
+
+cadre signal KIND [--entity REF] [--payload JSON]
+cadre brief <project-id> [--since-hours 24]
+cadre risk [BOOK]
+cadre calibration [--project <id>]
+cadre edgar-backfill TICKER... [--concept us-gaap-name]...
 ```
 
 ---
@@ -145,7 +211,7 @@ cadre loadtest [--agents N] [--tasks N] [--latency-ms N]
 | `CADRE_DATA_DIR` | `./.cadre` | Task worktrees and local state |
 | `CADRE_BIND` | `127.0.0.1:7878` | Control Room bind address |
 | `CADRE_API_TOKEN` | *(unset)* | Require Bearer token auth on `/api/*` |
-| `CADRE_MODEL` | `anthropic` if `ANTHROPIC_API_KEY` set, else `mock` | Model provider override |
+| `CADRE_MODEL` | `anthropic` if `ANTHROPIC_API_KEY` set, else `mock` | Provider, or a comma-separated failover list: `anthropic`, `bedrock`, `vertex`, `mock` |
 | `ANTHROPIC_API_KEY` | *(unset)* | Anthropic Messages API key |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Anthropic API endpoint |
 | `CADRE_REFUSAL_FALLBACK` | `1` | Enable server-side refusal fallback header (`0` to disable) |
@@ -163,6 +229,15 @@ cadre loadtest [--agents N] [--tasks N] [--latency-ms N]
 | `CADRE_FETCH_ALLOWLIST` | *(empty — all blocked)* | Comma-separated HTTPS domains `fetch_url` may reach |
 | `CADRE_APPROVAL_TTL_SECS` | `86400` | Seconds before an unreviewed approval escalates |
 | `CADRE_OPERATOR` | `$USER` | Operator handle recorded by CLI commands |
+| `CADRE_PRICES` | *(built-in)* | JSON file of per-model prices (USD per million tokens); a `fallback` entry prices unknown models |
+| `CADRE_SEC_USER_AGENT` | *(unset: EDGAR tools disabled)* | Name and contact address the SEC requires of automated clients |
+| `CADRE_EDGAR_TRUSTED` | `1` | Treat EDGAR filing text as trusted (`0` taints readers like web content) |
+| `CADRE_OUTBOX_WEBHOOKS` | *(unset)* | JSON object (or file path) mapping outbox destinations to webhook URLs; `*` is the fallback (never used for `oms`) |
+| `CADRE_OUTBOX_MAX_LABEL` | `confidential` | Highest label a webhook may receive |
+| `CADRE_AUDIT_SINK_DIR` | *(unset)* | Directory for per-day JSONL copies of sealed audit events (mount WORM storage) |
+| `AWS_REGION`, `AWS_BEARER_TOKEN_BEDROCK`, `CADRE_BEDROCK_MODELS` | *(unset)* | Amazon Bedrock provider (`CADRE_MODEL=bedrock`) |
+| `CADRE_VERTEX_PROJECT`, `CADRE_VERTEX_REGION`, `CADRE_VERTEX_MODELS`, `CADRE_VERTEX_ACCESS_TOKEN` | *(unset)* | Google Vertex AI provider (`CADRE_MODEL=vertex`) |
+| `CADRE_PLATFORM_EFFORT` | `0` | Send `output_config.effort` to Bedrock and Vertex |
 | `CADRE_TEST_ADMIN_URL` | `postgres://cadre:cadre@localhost:5432/postgres` | Postgres admin URL used by integration tests |
 | `CADRE_TEST_DOCKER` | *(unset)* | Set to `1` to run live Docker sandbox isolation tests |
 | `RUST_LOG` | `cadre=info,cadre_agent=info,warn` | Tracing log filter |

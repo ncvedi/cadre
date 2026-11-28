@@ -192,4 +192,10 @@ impl Store {
         tx.commit().await?;
         rows::project(&row)
     }
+
+    /// Every screened term for a project's restricted list, expanded through
+    /// the entity table (names, aliases, tickers, identifiers, subsidiaries).
+    pub async fn restricted_terms(&self, project: &Project) -> Result<Vec<cadre_core::Term>> {
+        self.expand_restricted(&project.restricted_names).await
+    }
 }

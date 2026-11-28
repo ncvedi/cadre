@@ -742,6 +742,7 @@ const S = {
   authRequired: false, authenticated: true,
   status: null, projects: [], project: null, metrics: null, tasks: [], agents: [],
   approvals: [], samples: [], events: [], series: null, memory: [], messages: [],
+  theses: [], claims: [], forecasts: [], calibration: [], books: [], risk: null, riskBook: 'main',
   outbox: [], spawns: [], overview: [],
   online: true, theme: store.get('theme', null),
   boardQuery: '', boardKind: 'all', boardClass: 'all', boardMode: store.get('boardMode', 'kanban'),
@@ -781,6 +782,8 @@ const VIEWS = {
   overview:   { label: 'Overview',   icon: 'overview',   section: 'Desk' },
   board:      { label: 'Board',      icon: 'board',      section: 'Desk' },
   inbox:      { label: 'Inbox',      icon: 'inbox',      section: 'Desk' },
+  research:   { label: 'Research',   icon: 'memory',     section: 'Desk' },
+  risk:       { label: 'Risk',       icon: 'scale',      section: 'Firm',       needsProject: false },
   channels:   { label: 'Channels',   icon: 'channels',   section: 'Desk' },
   agents:     { label: 'Agents',     icon: 'agents',     section: 'Operations' },
   spend:      { label: 'Spend',      icon: 'spend',      section: 'Operations' },
@@ -1450,6 +1453,47 @@ R.audit = () => {
     </tbody></table>${list.length ? '' : emptyState('audit', 'No matching events', 'Try a different search or filter.')}</div></div>`;
 };
 
+const pctf = x => (x == null || !isFinite(x)) ? '—' : (x * 100).toFixed(1) + '%';
+const critTone = { ok: 'green', warning: 'amber', breached: 'red', unknown: 'slate' };
+
+R.research = () => {
+  if (!S.project) return skeleton();
+  const theses = S.theses.map(t => `<div class="panel"><div class="panel-b">
+      <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="pill t-${t.status === 'active' ? 'green' : t.status === 'at_risk' ? 'red' : 'slate'}">${esc(fmt.title(t.status))}</span>${classBadge(t.classification)}<span class="pill t-slate mono">confidence ${(t.confidence * 100).toFixed(0)}%</span><div class="spacer"></div><span class="faint small">${fmt.ago(t.updated_at)}</span></div>
+      <div style="font-weight:640;font-size:14.5px">${esc(t.title)}</div><div class="prose muted" style="margin-top:5px">${esc(t.statement)}</div>
+      ${t.positions.length ? `<div class="faint small" style="margin-top:6px">Positions: ${t.positions.map(esc).join(', ')}</div>` : ''}
+      ${t.criteria.length ? `<div class="sublist" style="margin-top:10px">${t.criteria.map(c => `<div class="subrow"><span class="pill t-${critTone[c.state] || 'slate'}">${esc(c.state)}</span><span class="pill t-${c.kind === 'kill' ? 'red' : 'teal'}">${esc(c.kind)}</span><span class="ellipsis" style="flex:1">${esc(c.description)}</span><span class="mono small">${esc(c.metric)} ${esc(c.op)} ${c.threshold} · now ${c.last_value ?? '—'}</span></div>`).join('')}</div>` : ''}
+      ${t.evidence.length ? `<div class="faint small" style="margin-top:9px">${t.evidence.filter(e => e.direction === 'for').length} pieces of evidence for · ${t.evidence.filter(e => e.direction === 'against').length} against</div>` : ''}
+    </div></div>`).join('');
+  const claims = S.claims.slice(0, 60).map(c => `<tr><td>${statePill(c.status === 'verified' ? 'done' : 'changes_needed').replace(/>[^<]+</, '>' + esc(c.status) + '<')}</td><td class="ellipsis" style="max-width:420px">${c.tainted ? '<span class="faint">(statement withheld: untrusted provenance)</span>' : esc(c.statement)}</td><td class="mono">${c.value ?? '—'} ${esc(c.unit || '')}</td><td class="faint small">${esc(c.formula ? 'derived' : 'quoted')}</td></tr>`).join('');
+  const open = S.forecasts.filter(f => f.status === 'open').length;
+  const cal = S.calibration.map(c => `<tr><td>${esc(c.role)}</td><td class="mono small">${esc(c.model)}</td><td>${c.resolved}</td><td class="mono">${c.mean_brier != null ? c.mean_brier.toFixed(3) : '—'}</td><td class="mono">${pctf(c.median_abs_pct_error)}</td><td class="mono">${pctf(c.interval_coverage)}</td></tr>`).join('');
+  return `<div class="page-head"><div><div class="eyebrow">Theses, evidence &amp; calibration</div><h1>Research</h1><div class="sub">Theses with kill criteria watched against the metric store, every figure as a mechanically verified claim, and forecasts scored when the numbers are published.</div></div></div>
+    <div class="cols c-2-1">
+      <div class="stack">${theses || `<div class="panel">${emptyState('memory', 'No theses yet', 'Managers record theses with create_thesis, or POST /api/projects/{id}/theses.')}</div>`}
+        <div class="panel"><div class="panel-h"><h3>Claims</h3><span class="pill t-slate">${S.claims.filter(c => c.status === 'verified').length} verified · ${S.claims.filter(c => c.status === 'failed').length} failed</span></div><div class="table-wrap"><table class="t"><thead><tr><th>Status</th><th>Statement</th><th>Value</th><th>Kind</th></tr></thead><tbody>${claims || '<tr><td colspan="4" class="faint">No claims yet.</td></tr>'}</tbody></table></div></div>
+      </div>
+      <div class="stack" style="align-self:start">
+        <div class="panel"><div class="panel-h"><h3>Forecasts</h3><span class="pill t-slate">${open} open · ${S.forecasts.length - open} resolved</span></div><div class="panel-b">${S.forecasts.slice(0, 12).map(f => `<div class="subrow"><span class="pill t-${f.status === 'open' ? 'slate' : f.in_interval === false || (f.brier ?? 0) > 0.25 ? 'amber' : 'green'}">${esc(f.status)}</span><span class="ellipsis" style="flex:1">${esc(f.question)}</span><span class="mono small">${f.kind === 'binary' ? ((f.probability * 100).toFixed(0) + '%') : (f.point ?? '')}</span></div>`).join('') || '<div class="faint small">No forecasts yet.</div>'}</div></div>
+        <div class="panel"><div class="panel-h"><h3>Calibration</h3></div><div class="table-wrap"><table class="t"><thead><tr><th>Role</th><th>Model</th><th>n</th><th>Brier</th><th>Median |err|</th><th>80% cover</th></tr></thead><tbody>${cal || '<tr><td colspan="6" class="faint">Nothing resolved yet.</td></tr>'}</tbody></table></div></div>
+      </div>
+    </div>`;
+};
+
+R.risk = () => {
+  const r = S.risk;
+  const books = S.books.map(b => `<option ${b.name === S.riskBook ? 'selected' : ''}>${esc(b.name)}</option>`).join('');
+  const head = `<div class="page-head"><div><div class="eyebrow">Book risk</div><h1>Risk</h1><div class="sub">Exposures, margin headroom and the correlated fall that would trigger a call, liquidity, and AI-infrastructure stress scenarios. A transparent first-order model: every assumption is in the book settings.</div></div><div class="spacer"></div>${books ? `<select class="input" id="riskBook" style="width:160px">${books}</select>` : ''}</div>`;
+  if (!r) return head + `<div class="panel">${emptyState('scale', 'No book loaded', 'POST /api/books with a NAV, then POST /api/books/{name}/positions with the positions file.')}</div>`;
+  const x = r.report, e = x.exposures, m = x.margin, l = x.liquidity;
+  const kpi = (k, v, tone) => `<div class="panel"><div class="panel-b"><div class="faint small">${k}</div><div style="font-size:22px;font-weight:650;margin-top:4px;${tone ? `color:var(--${tone})` : ''}">${v}</div></div></div>`;
+  return head + `<div class="cols" style="grid-template-columns:repeat(4,minmax(0,1fr))">${kpi('Gross leverage', e.gross_leverage.toFixed(2) + 'x')}${kpi('Net leverage', e.net_leverage.toFixed(2) + 'x')}${kpi('Margin excess', fmt.num(Math.round(m.excess)))}${kpi('Correlated fall to margin call', m.market_drawdown_to_call == null ? 'none' : pctf(m.market_drawdown_to_call), m.market_drawdown_to_call != null && m.market_drawdown_to_call < 0.15 ? 'red' : '')}</div>
+    ${x.breaches.length ? `<div class="panel" style="border-color:var(--red)"><div class="panel-h"><h3>Breaches</h3><span class="pill t-red">${x.breaches.length}</span></div><div class="panel-b">${x.breaches.map(b => `<div class="subrow"><span class="pill t-red">breach</span><span>${esc(b)}</span></div>`).join('')}</div></div>` : ''}
+    <div class="cols c-2-1"><div class="panel"><div class="panel-h"><h3>Scenarios</h3></div><div class="table-wrap"><table class="t"><thead><tr><th>Scenario</th><th>P&amp;L % NAV</th><th>Excess after</th><th>Worst</th></tr></thead><tbody>${x.scenarios.map(s => `<tr><td>${esc(s.name)}${s.margin_call ? ' <span class="pill t-red">margin call</span>' : ''}</td><td class="mono" style="color:var(--${s.pnl < 0 ? 'red' : 'green'})">${pctf(s.pnl_pct_nav)}</td><td class="mono">${fmt.num(Math.round(s.excess_after))}</td><td class="small">${s.worst.slice(0, 3).map(w => esc(w[0])).join(', ')}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="stack"><div class="panel"><div class="panel-h"><h3>Themes (% NAV)</h3></div><div class="panel-b">${Object.entries(e.themes).map(([k, v]) => `<div class="subrow"><span style="flex:1">${esc(k)}</span><span class="mono">${pctf(v)}</span></div>`).join('') || '<div class="faint small">No themes tagged.</div>'}</div></div>
+    <div class="panel"><div class="panel-h"><h3>Liquidity</h3></div><div class="panel-b"><div class="subrow"><span style="flex:1">Exit in 1 day</span><span class="mono">${pctf(l.exit_1d)}</span></div><div class="subrow"><span style="flex:1">Exit in 5 days</span><span class="mono">${pctf(l.exit_5d)}</span></div><div class="subrow"><span style="flex:1">Exit in 20 days</span><span class="mono">${pctf(l.exit_20d)}</span></div><div class="subrow"><span style="flex:1">No ADV data</span><span class="mono">${pctf(l.unknown_share)}</span></div></div></div></div></div>`;
+};
+
 R.memory = () => {
   if (!S.project) return skeleton();
   const p = S.project;
@@ -1544,12 +1588,22 @@ async function load() {
       if (v === 'overview' || v === 'compliance') jobs.push(api(`/projects/${pid}/events?limit=${S.feedCalls ? 150 : 400}`).then(x => S.events = x));
       if (v === 'audit') jobs.push(api(`/projects/${pid}/events?limit=500${S.auditKind !== 'all' ? '&kind=' + S.auditKind : ''}`).then(x => S.events = x));
       if (v === 'memory') jobs.push(api(`/projects/${pid}/memory`).then(x => S.memory = x));
+      if (v === 'research') {
+        jobs.push(api(`/projects/${pid}/theses`).then(x => S.theses = x));
+        jobs.push(api(`/projects/${pid}/claims`).then(x => S.claims = x));
+        jobs.push(api(`/projects/${pid}/forecasts`).then(x => S.forecasts = x));
+        jobs.push(api(`/calibration?project=${pid}`).then(x => S.calibration = x));
+      }
       if (v === 'compliance') {
         jobs.push(api(`/projects/${pid}/outbox`).then(x => S.outbox = x));
         jobs.push(api(`/projects/${pid}/spawns`).then(x => S.spawns = x));
       }
     } else { S.project = null; S.metrics = null; S.tasks = []; S.agents = []; S.messages = []; }
     if (v === 'portfolio') jobs.push(api('/overview').then(x => S.overview = x));
+    if (v === 'risk') {
+      jobs.push(api('/books').then(x => S.books = x).catch(() => S.books = []));
+      jobs.push(api(`/books/${encodeURIComponent(S.riskBook)}/risk`).then(x => S.risk = x).catch(() => S.risk = null));
+    }
     await Promise.all(jobs);
     S.online = true;
   } catch (e) {
@@ -2026,6 +2080,7 @@ document.addEventListener('change', e => {
   if (e.target.id === 'auditKind') { S.auditKind = e.target.value; load(); }
   if (e.target.id === 'auditClass') { S.auditClass = e.target.value; render(); }
   if (e.target.id === 'boardClass') { S.boardClass = e.target.value; render(); }
+  if (e.target.id === 'riskBook') { S.riskBook = e.target.value; load(); }
 });
 document.addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);

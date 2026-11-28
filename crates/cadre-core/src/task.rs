@@ -215,7 +215,14 @@ pub struct Project {
     pub test_command: Option<String>,
     pub sample_rate: f32,
     pub restricted_names: Vec<String>,
+    /// Analysis and document deliverables must back their numbers with claims.
+    #[serde(default = "default_true")]
+    pub require_citations: bool,
     pub created_at: DateTime<Utc>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -12,11 +12,15 @@ use uuid::Uuid;
 pub mod agents;
 pub mod approvals;
 pub mod board;
+pub mod coverage;
+pub mod decisions;
 pub mod events;
+pub mod institutional;
 pub mod memory;
 pub mod messages;
 pub mod metrics;
 pub mod projects;
+pub mod research;
 mod rows;
 pub mod samples;
 pub mod spawn;
@@ -26,10 +30,20 @@ pub mod testing;
 pub use agents::AgentRow;
 pub use approvals::Approval;
 pub use board::ReviewOutcome;
+pub use coverage::{
+    Criterion, CriterionChange, NewCriterion, NewThesis, NewTrigger, PendingDelivery, SignalResult,
+    TaskTemplate, Thesis, Trigger,
+};
+pub use decisions::{Book, Calibration, Forecast, NewForecast, PositionIn};
 pub use events::{Event, EventFilter, NewEvent};
+pub use institutional::{ChainReport, Operator};
 pub use memory::MemoryEntry;
 pub use messages::{ChatMessage, OutboxEntry};
 pub use metrics::{ProjectMetrics, RoleModelCost, Series, SeriesPoint};
+pub use research::{
+    Claim, Edge, Entity, MetricPoint, NewClaim, NewEntity, NewMetricPoint, NewSource, Source,
+    SourceHit,
+};
 pub use samples::Sample;
 pub use spawn::SpawnRequest;
 pub use steps::{Step, StepRecord};

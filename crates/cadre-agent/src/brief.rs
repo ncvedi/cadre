@@ -91,6 +91,43 @@ pub async fn task_brief(
         );
     }
 
+    if role.name == "reviewer"
+        || task.state == TaskState::Escalated
+        || !task.review_notes.is_empty()
+    {
+        let claims = store.claims_for_task(task.id).await?;
+        if !claims.is_empty() {
+            let lines = claims
+                .iter()
+                .map(|c| {
+                    if c.tainted {
+                        // Typed fields only: the statement came from a session that read untrusted text.
+                        format!("- {}", c.typed_view())
+                    } else {
+                        format!(
+                            "- [{}] {} | value={} {} period={} source={} {}| check: {}",
+                            c.status,
+                            c.statement,
+                            c.value.map(|v| v.to_string()).unwrap_or_else(|| "-".into()),
+                            c.unit.as_deref().unwrap_or(""),
+                            c.period.as_deref().unwrap_or("-"),
+                            c.source_id
+                                .map(|s| s.to_string())
+                                .unwrap_or_else(|| "-".into()),
+                            c.formula
+                                .as_deref()
+                                .map(|f| format!("formula={f} "))
+                                .unwrap_or_default(),
+                            c.verify_note
+                        )
+                    }
+                })
+                .collect::<Vec<_>>()
+                .join("\n");
+            section(&mut b, "Claims recorded (mechanically verified)", &lines);
+        }
+    }
+
     if task.kind.is_planning() || task.state == TaskState::Escalated {
         let children = store.children(task.id).await?;
         let lines = if children.is_empty() {

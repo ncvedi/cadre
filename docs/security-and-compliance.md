@@ -13,13 +13,18 @@
 | **Prompt injection via web/MCP/memory exfiltrating data** | Untrusted outputs are wrapped in `<untrusted>` tags and permanently taint the agent session; tainted sessions are hard-blocked from invoking any external tool — even via human approval. |
 | **MNPI / confidential data leakage across clearance boundaries** | Every task, memory entry, message, event, and session carries a classification label. Session labels rise monotonically (including on initial brief/handoff injection) and propagate to every write. |
 | **Unauthorized trading or external communication** | External tools (`post_external_message` and `external: true` MCP servers) are always held in `approvals`. Timeouts escalate to a human and never auto-approve. |
-| **Restricted-entity / wall-cross violations** | Arguments to external, web, and MCP tools are screened case-insensitively against `project.restricted_names`; matches are immediately denied and logged at `restricted` classification. |
+| **Restricted-entity / wall-cross violations** | Restricted names expand through the entity table to aliases, tickers, identifiers and subsidiaries. They are matched on word boundaries: egress tools are blocked, and internal writes wall the agent off at `restricted`. Wall crossings are per-person and audited. |
+| **MNPI entering through research notes** | Expert-call and embargo-style material is labeled `restricted` at ingestion and flagged to compliance. |
+| **Hallucinated or miscopied figures** | Every figure in an analysis deliverable must be a verified claim: the quote is found in the stored source, the number is found in the quote, and derived numbers are recomputed in code. Submission is refused otherwise. |
+| **Unauthorized trades** | Agents can only *propose* positions. The proposal carries computed risk impact and 13D/13G flags, and only a person's approval queues an order to the outbox. |
+| **Audit tampering by a superuser** | A SHA-256 hash chain over the event log plus a write-once JSONL sink: `cadre audit verify` finds the first edited or missing event. |
+| **Identity spoofing in the Control Room** | Per-person operator tokens (stored hashed). Role checks on writes and clearance filters on reads; client-supplied identity headers are discarded. |
 | **SSRF / cloud metadata exfiltration via `fetch_url`** | Strict `url::Url` parsing (`https` only, rejects embedded credentials/userinfo and raw IPv4/IPv6 literals), explicit domain allowlist (`CADRE_FETCH_ALLOWLIST`), and per-hop redirect validation (max 5 hops). |
 | **Workspace escape & host symlink writes** | File tools canonicalize the workspace root and deepest existing ancestor, rejecting `..` traversal, dangling symlinks, and symlinked write targets outside the worktree. |
 | **Container breakout / network exfiltration from shell commands** | Docker sandbox runs per-session containers with `--network=none`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, memory/CPU/PID caps, non-root UID, and hard timeouts. |
 | **Runaway token spend or infinite agent loops** | Transactional nested budget rollups (`subtask → parent → project`) checked before every model call; 80% wrap-up nudge, 100% hard escalation; loop detection halts repetitive calls; instant kill switch. |
 | **Audit log tampering** | Postgres trigger refuses `UPDATE`, `DELETE`, and `TRUNCATE` on `events`. |
-| **Rubber-stamp AI reviewers** | Random human spot-check sampling (`sample_rate`, default 10%) tracks *confirmed acceptance rate* and *cost per human-confirmed accepted task*. |
+| **Rubber-stamp AI reviewers** | Random human spot-check sampling (`sample_rate`, default 10%) tracks *confirmed acceptance rate* and *cost per human-confirmed accepted task*; mechanical claim checks run before any reviewer; forecasts are scored against outcomes. |
 
 ---
 
@@ -56,10 +61,38 @@ Effects of taint:
 
 Projects maintain a `restricted_names` list (editable via CLI, API `POST /api/projects/{id}/restricted`, or the Control Room **Compliance** view).
 
-Before executing any external, web (`fetch_url`), or MCP tool call, `ToolGateway` serializes the tool arguments and checks for case-insensitive matches against every restricted name. On a match:
-1. Execution is blocked before any network or process side effect occurs.
+**Entity expansion.** Each restricted name is resolved against the entity table. A match adds the entity's name, aliases, ticker and identifiers (CIK, ISIN, CUSIP, FIGI, LEI), and those of its subsidiaries.
+
+**Matching.** Matching works on tokens rather than substrings of serialized JSON. Only JSON string values are screened, never keys.
+- Names match as case-insensitive word sequences, with legal suffixes (Inc, Corp, plc …) ignored. "Acme Corp" matches "ACME Corporation", but "Meta" never matches `metadata`.
+- Tickers match only when written as tickers: `MU`, `$mu`, `NASDAQ:MU`. The word "mu" in prose does not match.
+- Identifiers match as exact tokens.
+
+**Egress tools are blocked.** This covers external sends, `fetch_url`, EDGAR, MCP servers and position proposals. Before any network or process side effect:
+1. Execution is blocked.
 2. A `restricted_blocked` event is written to the append-only audit log at `restricted` classification.
-3. The live counter and alert badge increment immediately in the Control Room Overview and Compliance views.
+3. The live counter and alert badge increment in the Control Room Overview and Compliance views.
+
+**Internal writes are walled off.** This covers memory, messages, progress notes, specs, subtasks, sources, claims, theses and forecasts. A write that mentions a restricted entity is not blocked. Instead the agent's label is raised to `restricted` first, so the write and everything after it inherit that label, and a `restricted_mention` event is logged.
+
+## MNPI Detection at Ingestion
+
+Documents stored through `add_source` or `POST /api/projects/{id}/sources` pass a conservative detector:
+- every `expert_call` source is caught;
+- so is text mentioning expert networks, channel checks, "not yet public", embargoes, NDAs, wall crossings, or draft filings.
+
+On a match:
+- the document is labeled `restricted`;
+- the storing agent is walled off;
+- an `mnpi_flagged` event goes to the audit log for compliance review.
+
+False positives cost a label and a review; false negatives cost far more.
+
+## Quarantined Readers (Taint That Does Not Spread Everywhere)
+
+Raw untrusted text still taints whoever reads it: web pages, untrusted MCP output, and stored sources from tainted sessions or the web. **Claims are different.** A claim's typed fields (entity, metric, number, unit, period, source id, verification status) are validated data that cannot carry instructions.
+
+Agents read claims recorded by tainted sessions **without becoming tainted**. They see only the typed fields; the free-text statement is withheld. This is the dual-model, quarantined-reader pattern: research agents can read the open web and extract facts, while privileged and egress-capable agents consume those facts without inheriting the taint. Before this, the taint spread through every shared memory entry and would eventually have blocked the whole project.
 
 ---
 
@@ -98,6 +131,16 @@ Tools marked `external()` or `high_risk()` never execute directly from an agent 
 
 ## Control Room Authentication & Attribution
 
+**Operators (recommended).** Once an operator exists:
+- every API call needs a personal bearer token (only its SHA-256 is stored);
+- the server sets the caller's name, role and clearance, and discards anything the client sent in those headers;
+- writes are checked against the role (viewer, analyst, pm, compliance, admin);
+- reads are filtered by clearance, raised to `restricted` for projects the operator is wall-crossed onto.
+
+See [Operations](operations.md#operators-roles-and-clearances).
+
+**Legacy shared token.** Without operators, the shared token below applies.
+
 - Set `CADRE_API_TOKEN` to enforce `Authorization: Bearer <token>` on every `/api/*` endpoint (except `GET /api/auth`, which returns `{auth_required, authenticated}`).
 - Token validation uses constant-time byte comparison (`ct_eq`).
 - The Control Room web UI detects protected servers via `/api/auth` and gates access behind a sign-in modal (storing the token in `sessionStorage` by default, or `localStorage` only if the operator opts in).
@@ -109,4 +152,6 @@ Tools marked `external()` or `high_risk()` never execute directly from an agent 
 
 All significant actions — project creation, limit/spec/restricted-list changes, task state transitions, claims, model completions, tool calls, label raises, taint events, approvals, spot checks, and kill-switch activations — are recorded in the `events` table.
 
-A Postgres trigger (`cadre_events_immutable`) raises an exception on any `UPDATE`, `DELETE`, or `TRUNCATE` attempt against `events`. Operators can export filtered slices in **CSV** or **JSONL** directly from the Control Room **Audit log** view for external archival.
+A Postgres trigger (`cadre_events_immutable`) raises an exception on any `UPDATE`, `DELETE`, or `TRUNCATE` attempt against `events`.
+
+**Hash chain.** Settled events are sealed into a SHA-256 chain in `event_seals`, which is itself append-only. `cadre audit verify` recomputes the chain and reports the first missing or edited event, which catches even a superuser who disables the triggers. With `CADRE_AUDIT_SINK_DIR` set, each sealed event is also appended to per-day JSONL files for write-once storage. Operators can export filtered slices in **CSV** or **JSONL** directly from the Control Room **Audit log** view for external archival.

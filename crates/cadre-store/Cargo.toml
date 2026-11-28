@@ -10,6 +10,7 @@ chrono.workspace = true
 cadre-core.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.10"
 sqlx.workspace = true
 tokio.workspace = true
 uuid.workspace = true

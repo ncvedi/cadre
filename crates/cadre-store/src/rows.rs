@@ -59,6 +59,7 @@ pub fn project(r: &PgRow) -> Result<Project> {
         test_command: r.try_get("test_command")?,
         sample_rate: r.try_get("sample_rate")?,
         restricted_names: r.try_get("restricted_names")?,
+        require_citations: r.try_get("require_citations")?,
         created_at: r.try_get("created_at")?,
     })
 }

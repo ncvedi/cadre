@@ -7,6 +7,8 @@
 //! - `MOCK:loop`         the worker repeats the same tool call forever
 //! - `MOCK:external`     the worker asks to send an external message (approval gate)
 //! - `MOCK:stall`        the worker sleeps far longer than any stall limit
+//! - `MOCK:research`     the worker stores a source, records quoted claims and a
+//!   derived margin claim, and submits a summary whose figures are all cited
 
 use std::time::Duration;
 
@@ -80,6 +82,87 @@ fn plan_items(goal: &str) -> Vec<String> {
         vec!["Research the goal".into(), "Write up the result".into()]
     } else {
         items
+    }
+}
+
+/// Every UUID in the most recent user message (tool results), in order.
+fn ids_in_last(messages: &[Message]) -> Vec<String> {
+    let text = messages
+        .iter()
+        .rev()
+        .find(|m| m.role == "user")
+        .map(|m| serde_json::to_string(&m.content).unwrap_or_default())
+        .unwrap_or_default();
+    let mut out = vec![];
+    let cs: Vec<char> = text.chars().collect();
+    let mut i = 0;
+    while i + 36 <= cs.len() {
+        let cand: String = cs[i..i + 36].iter().collect();
+        if uuid::Uuid::parse_str(&cand).is_ok() && cand.matches('-').count() == 4 {
+            out.push(cand);
+            i += 36;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+const RESEARCH_DOC: &str = "Acme Robotics third quarter results. For the quarter ended September 30, 2026, \
+Acme Robotics reported revenue of $1,250 million and gross profit of $700 million. Data center robotics bookings grew 40% year over year.";
+
+fn research_worker(turn: usize, messages: &[Message]) -> (Vec<Value>, &'static str) {
+    let ids = ids_in_last(messages);
+    match turn {
+        0 => (
+            vec![tool(
+                turn,
+                "add_source",
+                json!({"kind": "note", "title": "Acme Robotics Q3 2026 results", "content": RESEARCH_DOC, "published_at": "2026-10-20"}),
+            )],
+            "tool_use",
+        ),
+        1 => {
+            let sid = ids.first().cloned().unwrap_or_default();
+            (
+                vec![
+                    tool(
+                        turn,
+                        "record_claim",
+                        json!({"statement": "Acme Robotics Q3 2026 revenue was $1,250 million", "metric": "revenue", "value": 1250, "unit": "USDm", "period": "Q3 2026", "period_end": "2026-09-30", "source_id": sid, "quote": "reported revenue of $1,250 million"}),
+                    ),
+                    tool(
+                        turn + 100,
+                        "record_claim",
+                        json!({"statement": "Acme Robotics Q3 2026 gross profit was $700 million", "metric": "gross_profit", "value": 700, "unit": "USDm", "period": "Q3 2026", "period_end": "2026-09-30", "source_id": sid, "quote": "gross profit of $700 million"}),
+                    ),
+                ],
+                "tool_use",
+            )
+        }
+        2 => {
+            // The two claim ids, in the order they were recorded.
+            let claims: Vec<String> = ids.iter().step_by(1).cloned().collect();
+            let rev = claims.first().cloned().unwrap_or_default();
+            let gp = claims.get(1).cloned().unwrap_or_default();
+            (
+                vec![tool(
+                    turn,
+                    "record_claim",
+                    json!({"statement": "Acme Robotics Q3 2026 gross margin was 56%", "metric": "gross_margin", "value": 0.56, "unit": "ratio", "period": "Q3 2026", "formula": "gp / rev", "inputs": {"gp": gp, "rev": rev}}),
+                )],
+                "tool_use",
+            )
+        }
+        3 => (
+            vec![tool(
+                turn,
+                "submit_for_review",
+                json!({"summary": "Acme Robotics Q3 2026: revenue $1,250 million, gross margin 56%.", "evidence": {"claims": "recorded and verified"}}),
+            )],
+            "tool_use",
+        ),
+        _ => (vec![text("Submitted.")], "end_turn"),
     }
 }
 
@@ -248,6 +331,7 @@ impl ModelProvider for MockProvider {
             match role {
                 "reviewer" => reviewer(turn, &b),
                 "manager" => manager(turn, &b),
+                _ if b.contains("MOCK:research") => research_worker(turn, &req.messages),
                 _ => worker(turn, &b),
             }
         };

@@ -16,5 +16,28 @@ services:
       timeout: 3s
       retries: 10
 
+  # The control room and orchestrator. Started only with `--profile app`:
+  #   docker compose --profile app up -d --build
+  cadre:
+    profiles: ["app"]
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://cadre:cadre@postgres:5432/cadre
+      CADRE_SANDBOX: ${CADRE_SANDBOX:-local}
+      CADRE_MODEL: ${CADRE_MODEL:-mock}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CADRE_SEC_USER_AGENT: ${CADRE_SEC_USER_AGENT:-}
+      CADRE_AUDIT_SINK_DIR: /home/cadre/audit
+    ports:
+      - "7878:7878"
+    volumes:
+      - cadre_data:/home/cadre/data
+      - cadre_audit:/home/cadre/audit
+
 volumes:
   cadre_pgdata:
+  cadre_data:
+  cadre_audit:

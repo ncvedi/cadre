@@ -57,6 +57,33 @@ pub struct Replay {
     pub model_calls: u32,
     pub next_seq: i32,
     pub nudges: u32,
+    /// Prompt size the API reported for the last model call (input + cache
+    /// reads + cache writes + output), and how many messages that prompt held.
+    /// Context decisions use this exact figure instead of a character estimate.
+    pub last_prompt_tokens: u64,
+    pub last_prompt_messages: usize,
+}
+
+impl Replay {
+    /// Tokens the next request will carry: the exact size of the last prompt
+    /// plus an estimate for only what was appended since. Falls back to the
+    /// character estimate before the first model call of a session.
+    pub fn context_tokens(&self) -> usize {
+        if self.last_prompt_tokens == 0 || self.last_prompt_messages > self.messages.len() {
+            return self.messages.iter().map(Message::approx_tokens).sum();
+        }
+        let appended: usize = self.messages[self.last_prompt_messages..]
+            .iter()
+            .map(Message::approx_tokens)
+            .sum();
+        self.last_prompt_tokens as usize + appended
+    }
+}
+
+/// Exact tokens a completed call occupied in context: the prompt as billed
+/// (uncached input, cache reads and cache writes) plus the reply.
+pub fn prompt_tokens(u: &cadre_core::Usage) -> u64 {
+    u.input_tokens + u.cache_read_input_tokens + u.cache_creation_input_tokens + u.output_tokens
 }
 
 fn message_from(v: &Value) -> Option<Message> {
@@ -76,6 +103,8 @@ pub fn replay(steps: &[Step]) -> Replay {
                 r.partial_results.clear();
                 r.model_calls = 0;
                 r.nudges = 0;
+                r.last_prompt_tokens = 0;
+                r.last_prompt_messages = 0;
             }
             "model" if s.payload["purpose"] == "handoff" => {
                 // The handoff call is billed and audited but is not part of the conversation.
@@ -90,6 +119,10 @@ pub fn replay(steps: &[Step]) -> Replay {
                 r.pending = tool_uses(&content);
                 r.messages.push(Message::assistant(content));
                 r.model_calls += 1;
+                if let Some(t) = s.payload["prompt_tokens"].as_u64() {
+                    r.last_prompt_tokens = t;
+                    r.last_prompt_messages = r.messages.len();
+                }
             }
             "tool" => {
                 r.partial_results.push(s.payload["block"].clone());
@@ -136,6 +169,8 @@ struct Session<'a> {
     r: Replay,
     recent_calls: VecDeque<String>,
     budget_warned: bool,
+    /// A person's routing choice for this role and task kind (model_routes).
+    routed_model: Option<String>,
 }
 
 impl<'a> Session<'a> {
@@ -170,11 +205,19 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// Which model this session uses: the stronger model after repeated
+    /// failure, or up front for high-stakes and top-priority work; otherwise a
+    /// person's calibration-based route for this role and task kind, else the
+    /// role's default.
     fn model_for_task(&self) -> String {
         let t = self.task();
         match &self.role.escalation_model {
             Some(m) if t.attempts >= 3 || t.review_rounds >= 2 => m.clone(),
-            _ => self.role.model.clone(),
+            Some(m) if t.high_stakes || t.priority >= 100 => m.clone(),
+            _ => self
+                .routed_model
+                .clone()
+                .unwrap_or_else(|| self.role.model.clone()),
         }
     }
 
@@ -257,6 +300,8 @@ impl<'a> Session<'a> {
         self.r.messages = vec![message];
         self.r.model_calls = 0;
         self.r.nudges = 0;
+        self.r.last_prompt_tokens = 0;
+        self.r.last_prompt_messages = 0;
         Ok(note)
     }
 
@@ -365,8 +410,7 @@ impl<'a> Session<'a> {
                     "reached the step limit for one session".into(),
                 ));
             }
-            let approx: usize = self.r.messages.iter().map(Message::approx_tokens).sum();
-            if approx > self.deps.settings.context_limit_tokens {
+            if self.r.context_tokens() > self.deps.settings.context_limit_tokens {
                 self.handoff("context full").await?;
                 continue;
             }
@@ -404,9 +448,10 @@ impl<'a> Session<'a> {
                 }
             };
             let resp = completion.response;
+            let used = prompt_tokens(&resp.usage);
             self.record(
                 "model",
-                json!({"content": resp.content, "stop_reason": resp.stop_reason, "provider": completion.provider}),
+                json!({"content": resp.content, "stop_reason": resp.stop_reason, "provider": completion.provider, "prompt_tokens": used}),
                 Some(req.model.clone()),
                 resp.usage.clone(),
                 completion.cost_micros,
@@ -416,6 +461,10 @@ impl<'a> Session<'a> {
             self.r
                 .messages
                 .push(Message::assistant(resp.content.clone()));
+            if used > 0 {
+                self.r.last_prompt_tokens = used;
+                self.r.last_prompt_messages = self.r.messages.len();
+            }
             let uses = tool_uses(&resp.content);
             if uses.is_empty() {
                 let text = if resp.stop_reason() == "max_tokens" {
@@ -518,6 +567,11 @@ async fn run_agent_inner(
         r: Replay::default(),
         recent_calls: VecDeque::new(),
         budget_warned: false,
+        routed_model: deps
+            .store
+            .model_route(role_name, task.kind.as_str())
+            .await
+            .unwrap_or(None),
     };
     if fresh {
         let brief = task_brief(&deps.store, &session.role, &project, &task).await?;
@@ -598,6 +652,17 @@ mod tests {
         assert_eq!(r.messages.len(), 3);
         // The nudge joins the tool-results message instead of making a second user turn.
         assert_eq!(r.messages[2].content.len(), 3);
+
+        // Exact accounting: the reported prompt size wins over the estimate.
+        let r2 = replay(&[
+            step(0, "brief", json!({"message": Message::user_text("brief")})),
+            step(
+                1,
+                "model",
+                json!({"content": [{"type": "text", "text": "hi"}], "prompt_tokens": 90_000}),
+            ),
+        ]);
+        assert_eq!(r2.context_tokens(), 90_000);
 
         steps.push(step(
             5,

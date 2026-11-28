@@ -7,6 +7,7 @@
 
 pub mod approvals;
 pub mod brief;
+pub mod delivery;
 pub mod orchestrator;
 pub mod runtime;
 pub mod verify;

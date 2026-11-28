@@ -105,24 +105,26 @@ impl Store {
         max_label: Classification,
         limit: i64,
     ) -> Result<Vec<MemoryEntry>> {
-        let patterns: Vec<String> = query
+        // Full-text search, any word may match, ranked by relevance; an empty
+        // query lists the newest entries.
+        let words: Vec<String> = query
             .split(|c: char| !c.is_alphanumeric())
             .filter(|w| w.len() >= 3)
-            .map(|w| format!("%{}%", w.to_lowercase()))
+            .map(|w| w.to_lowercase())
+            .take(32)
             .collect();
+        let tsq = words.join(" | ");
         let rs = sqlx::query(
-            "SELECT *,
-                (SELECT count(*) FROM unnest($3::text[]) p
-                 WHERE lower(title) LIKE p OR lower(body) LIKE p) AS hits
-             FROM memory_entries
+            "SELECT * FROM memory_entries
              WHERE project_id = $1 AND classification <= $2 AND superseded_by IS NULL
-               AND (cardinality($3::text[]) = 0
-                    OR lower(title) LIKE ANY($3) OR lower(body) LIKE ANY($3))
-             ORDER BY hits DESC, created_at DESC LIMIT $4",
+               AND ($3 = '' OR tsv @@ to_tsquery('english', $3))
+             ORDER BY CASE WHEN $3 = '' THEN 0 ELSE ts_rank(tsv, to_tsquery('english', $3)) END DESC,
+                      created_at DESC
+             LIMIT $4",
         )
         .bind(project_id)
         .bind(max_label.as_i16())
-        .bind(&patterns)
+        .bind(&tsq)
         .bind(if limit <= 0 { 10 } else { limit })
         .fetch_all(&self.pool)
         .await?;

@@ -4,13 +4,14 @@
 //! | --- | --- | --- |
 //! | `DATABASE_URL` | `postgres://cadre:cadre@localhost:5432/cadre` | Postgres |
 //! | `CADRE_DATA_DIR` | `./.cadre` | Workspaces and local state |
-//! | `CADRE_MODEL` | `anthropic` if `ANTHROPIC_API_KEY` is set, else `mock` | Model provider |
+//! | `CADRE_MODEL` | `anthropic` if `ANTHROPIC_API_KEY` is set, else `mock` | Model provider(s), comma-separated in failover order: `anthropic`, `bedrock`, `vertex`, `mock` |
 //! | `CADRE_MOCK_LATENCY_MS` | `50` | Mock model latency |
 //! | `CADRE_SANDBOX` | `auto` (Docker if it answers, else local) | `docker` or `local` |
 //! | `CADRE_ROLES` | built-in roles | JSON file of role configs |
 //! | `CADRE_MCP_CONFIG` | none | JSON file of MCP servers |
 //! | `CADRE_MAX_AGENTS` | `200` | Concurrent agents in this process |
 //! | `CADRE_FETCH_ALLOWLIST` | none | Hosts `fetch_url` may reach |
+//! | `CADRE_PRICES` | built-in table | JSON file of per-model prices (USD per million tokens) |
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -20,8 +21,8 @@ use anyhow::{bail, Result};
 use cadre_agent::{Deps, Settings};
 use cadre_core::{ModelProvider, Roles};
 use cadre_gateway::{
-    AnthropicProvider, DockerSandbox, LocalSandbox, MockProvider, ModelGateway, Prices,
-    SandboxProvider, ToolConfig, ToolGateway, Workspaces,
+    AnthropicProvider, BedrockProvider, DockerSandbox, LocalSandbox, MockProvider, ModelGateway,
+    Prices, SandboxProvider, ToolConfig, ToolGateway, VertexProvider, Workspaces,
 };
 use cadre_store::Store;
 
@@ -102,23 +103,43 @@ pub async fn build(o: &Overrides) -> Result<Arc<Deps>> {
     let store = connect(o.pool_size.unwrap_or(40)).await?;
 
     let model = model_choice(o);
-    let providers: Vec<Arc<dyn ModelProvider>> = match model.as_str() {
-        "anthropic" => match AnthropicProvider::from_env() {
-            Some(p) => vec![Arc::new(p)],
-            None => bail!("CADRE_MODEL=anthropic but ANTHROPIC_API_KEY is not set"),
-        },
-        "mock" => {
-            let ms = std::env::var("CADRE_MOCK_LATENCY_MS")
-                .ok()
-                .and_then(|v| v.parse().ok())
-                .unwrap_or(50);
-            vec![Arc::new(MockProvider::new(
-                o.mock_latency.unwrap_or(Duration::from_millis(ms)),
-            ))]
+    let mut providers: Vec<Arc<dyn ModelProvider>> = vec![];
+    for choice in model.split(',').map(str::trim).filter(|s| !s.is_empty()) {
+        match choice {
+            "anthropic" => match AnthropicProvider::from_env() {
+                Some(p) => providers.push(Arc::new(p)),
+                None => bail!("CADRE_MODEL includes anthropic but ANTHROPIC_API_KEY is not set"),
+            },
+            "bedrock" => match BedrockProvider::from_env() {
+                Some(p) => providers.push(Arc::new(p)),
+                None => bail!("CADRE_MODEL includes bedrock but AWS_REGION or AWS_BEARER_TOKEN_BEDROCK is not set"),
+            },
+            "vertex" => match VertexProvider::from_env() {
+                Some(p) => providers.push(Arc::new(p)),
+                None => bail!("CADRE_MODEL includes vertex but CADRE_VERTEX_PROJECT is not set"),
+            },
+            "mock" => {
+                let ms = std::env::var("CADRE_MOCK_LATENCY_MS")
+                    .ok()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or(50);
+                providers.push(Arc::new(MockProvider::new(
+                    o.mock_latency.unwrap_or(Duration::from_millis(ms)),
+                )));
+            }
+            other => bail!("unknown model provider {other} (use anthropic, bedrock, vertex or mock)"),
         }
-        other => bail!("unknown CADRE_MODEL {other} (use anthropic or mock)"),
-    };
-    let models = ModelGateway::new(providers, Prices::defaults()).with_concurrency(
+    }
+    if providers.is_empty() {
+        bail!("no model provider configured");
+    }
+    let mut prices = Prices::defaults();
+    if let Ok(path) = std::env::var("CADRE_PRICES") {
+        let text = std::fs::read_to_string(&path)
+            .map_err(|e| anyhow::anyhow!("could not read CADRE_PRICES {path}: {e}"))?;
+        prices = prices.with_overrides_json(&text)?;
+    }
+    let models = ModelGateway::new(providers, prices).with_concurrency(
         std::env::var("CADRE_MODEL_CONCURRENCY")
             .ok()
             .and_then(|v| v.parse().ok())
@@ -132,6 +153,15 @@ pub async fn build(o: &Overrides) -> Result<Arc<Deps>> {
         },
         Err(_) => Roles::defaults(),
     };
+
+    for role in roles.roles.values() {
+        for m in std::iter::once(&role.model).chain(role.escalation_model.iter()) {
+            if !models.prices().knows(m) {
+                tracing::warn!(role = %role.name, model = %m,
+                    "no price for this model; spend is metered at the conservative fallback price (set CADRE_PRICES)");
+            }
+        }
+    }
 
     let mut tools = ToolGateway::builtin();
     if let Ok(path) = std::env::var("CADRE_MCP_CONFIG") {

@@ -1,9 +1,11 @@
 //! `cadre`: run the platform (`cadre serve`), and operate it from the terminal.
 
+mod api;
 mod config;
 mod demo;
 mod eval;
 mod loadtest;
+mod ops;
 mod server;
 
 use std::time::Duration;
@@ -65,6 +67,48 @@ enum Cmd {
     Loadtest(loadtest::LoadArgs),
     /// Run an eval suite and report accepted and correct rates and cost per correct task.
     Eval(eval::EvalArgs),
+    /// Manage operators (per-person tokens, roles, clearances).
+    #[command(subcommand)]
+    Operator(ops::OperatorCmd),
+    /// Wall-cross operators onto projects, end crossings, list them.
+    #[command(subcommand)]
+    Wall(ops::WallCmd),
+    /// Verify or seal the hash-chained audit log.
+    #[command(subcommand)]
+    Audit(ops::AuditCmd),
+    /// Send a signal (filing, transcript, price_move ...) to fire matching triggers.
+    Signal {
+        kind: String,
+        #[arg(long)]
+        entity: Option<String>,
+        /// JSON payload, e.g. '{"form": "10-Q", "url": "https://..."}'
+        #[arg(long)]
+        payload: Option<String>,
+    },
+    /// The morning brief: thesis status, alerts, new verified figures, and what waits on people.
+    Brief {
+        project: Uuid,
+        #[arg(long, default_value_t = 24.0)]
+        since_hours: f64,
+    },
+    /// The risk pack for a book: exposures, margin headroom, liquidity, scenarios, breaches.
+    Risk {
+        #[arg(default_value = "main")]
+        book: String,
+    },
+    /// Forecast calibration by role and model.
+    Calibration {
+        #[arg(long)]
+        project: Option<Uuid>,
+    },
+    /// Load SEC XBRL facts for tickers into the metric store (needs CADRE_SEC_USER_AGENT).
+    EdgarBackfill {
+        /// Tickers, e.g. NVDA MU TSM
+        tickers: Vec<String>,
+        /// us-gaap concepts (default: revenue, margins, income, EPS, R&D, capex, inventory, cash)
+        #[arg(long)]
+        concept: Vec<String>,
+    },
 }
 
 #[derive(Subcommand)]
@@ -260,6 +304,21 @@ async fn main() -> Result<()> {
         Cmd::Demo(a) => demo::run(a).await?,
         Cmd::Loadtest(a) => loadtest::run(a).await?,
         Cmd::Eval(a) => eval::run(a).await?,
+        Cmd::Operator(c) => ops::operators(c).await?,
+        Cmd::Wall(c) => ops::wall(c).await?,
+        Cmd::Audit(c) => ops::audit(c).await?,
+        Cmd::Signal {
+            kind,
+            entity,
+            payload,
+        } => ops::signal(kind, entity, payload).await?,
+        Cmd::Brief {
+            project,
+            since_hours,
+        } => ops::brief(project, since_hours).await?,
+        Cmd::Risk { book } => ops::risk_pack(book).await?,
+        Cmd::Calibration { project } => ops::calibration(project).await?,
+        Cmd::EdgarBackfill { tickers, concept } => ops::edgar_backfill(tickers, concept).await?,
     }
     Ok(())
 }

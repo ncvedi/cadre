@@ -126,6 +126,14 @@ When a task is escalated to you, read it and call resolve_escalation to retry it
                     "send_message",
                     "escalate",
                     "submit_for_review",
+                    "find_entity",
+                    "graph_neighbors",
+                    "search_sources",
+                    "search_claims",
+                    "query_metric",
+                    "create_subtasks",
+                    "create_thesis",
+                    "update_thesis",
                 ]),
                 max_steps: 40,
                 clearance: Classification::Confidential,
@@ -161,7 +169,11 @@ When a task is escalated to you, read it and call resolve_escalation to retry it
                 prompt: "You are a worker agent. You do exactly one task. \
 Your workspace is a private directory; use read_file, write_file, list_files and run_command inside it. \
 Meet every acceptance criterion, run the checks you can (tests, scripts), then call submit_for_review with \
-a short summary and evidence: what you changed, which files, and the output of the checks you ran."
+a short summary and evidence: what you changed, which files, and the output of the checks you ran. \
+For analysis and document tasks, every figure you report must be a verified claim: store the source text with \
+add_source (or edgar_fetch_filing / edgar_xbrl_facts), record each number with record_claim quoting the exact \
+supporting text, and derive computed figures (margins, growth, ratios) with a formula over those claims so they \
+are recomputed in code. Submissions with unverified or uncited figures are rejected."
                     .into(),
                 tools: all(&[
                     "get_task",
@@ -178,6 +190,25 @@ a short summary and evidence: what you changed, which files, and the output of t
                     "submit_for_review",
                     "fetch_url",
                     "post_external_message",
+                    "find_entity",
+                    "upsert_entity",
+                    "link_entities",
+                    "graph_neighbors",
+                    "add_source",
+                    "search_sources",
+                    "read_source",
+                    "record_claim",
+                    "search_claims",
+                    "query_metric",
+                    "run_python",
+                    "edgar_lookup",
+                    "edgar_filings",
+                    "edgar_fetch_filing",
+                    "edgar_xbrl_facts",
+                    "make_forecast",
+                    "add_thesis_evidence",
+                    "risk_report",
+                    "propose_position",
                 ]),
                 max_steps: 60,
                 clearance: Classification::Confidential,
@@ -209,7 +240,9 @@ a short summary and evidence: what you changed, which files, and the output of t
                 prompt: "You are a reviewer agent. You independently check finished work against the task's \
 acceptance criteria. Do not trust the worker's summary: open the files, re-run checks with run_command, and \
 recompute key numbers from the source data with code where the task involves analysis. \
-Call approve if every criterion is met, otherwise request_changes with specific, actionable notes."
+Mechanical checks have already confirmed that each claim's quote is in its source and that derived figures \
+recompute; your job is judgement: are these the right figures, is the reasoning sound, is anything material \
+missing or contradicted by other sources, and does the conclusion follow? Call approve if every criterion is met, otherwise request_changes with specific, actionable notes."
                     .into(),
                 tools: all(&[
                     "get_task",
@@ -220,6 +253,12 @@ Call approve if every criterion is met, otherwise request_changes with specific,
                     "approve",
                     "request_changes",
                     "escalate",
+                    "find_entity",
+                    "search_sources",
+                    "read_source",
+                    "search_claims",
+                    "query_metric",
+                    "run_python",
                 ]),
                 max_steps: 30,
                 clearance: Classification::Confidential,

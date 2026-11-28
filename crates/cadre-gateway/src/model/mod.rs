@@ -3,6 +3,7 @@
 
 pub mod anthropic;
 pub mod mock;
+pub mod platforms;
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -69,6 +70,40 @@ impl Prices {
                 cache_write: 5.0,
             },
         }
+    }
+
+    pub fn knows(&self, model: &str) -> bool {
+        self.map.contains_key(model)
+    }
+
+    /// Defaults overlaid with a JSON file of USD-per-million-token prices:
+    /// `{"claude-sonnet-5-5": {"input": 2.0, "output": 10.0, "cache_read": 0.1, "cache_write": 2.5}}`.
+    /// A `"fallback"` entry replaces the price used for unknown models.
+    pub fn with_overrides_json(mut self, text: &str) -> anyhow::Result<Self> {
+        #[derive(serde::Deserialize)]
+        struct P {
+            input: f64,
+            output: f64,
+            #[serde(default)]
+            cache_read: Option<f64>,
+            #[serde(default)]
+            cache_write: Option<f64>,
+        }
+        let map: HashMap<String, P> = serde_json::from_str(text)?;
+        for (model, p) in map {
+            let price = Price {
+                input: p.input,
+                output: p.output,
+                cache_read: p.cache_read.unwrap_or(p.input * 0.1),
+                cache_write: p.cache_write.unwrap_or(p.input * 1.25),
+            };
+            if model == "fallback" {
+                self.fallback = price;
+            } else {
+                self.map.insert(model, price);
+            }
+        }
+        Ok(self)
     }
 
     pub fn set(&mut self, model: &str, price: Price) {
@@ -251,5 +286,29 @@ mod tests {
             ..Default::default()
         };
         assert_eq!(p.cost_micros("some-new-model", &u), 20_000);
+        let p = Prices::defaults()
+            .with_overrides_json(r#"{"m1": {"input": 1.0, "output": 2.0}, "fallback": {"input": 9.0, "output": 9.0}}"#)
+            .unwrap();
+        assert!(p.knows("m1"));
+        assert_eq!(
+            p.cost_micros(
+                "m1",
+                &Usage {
+                    cache_read_input_tokens: 1_000_000,
+                    ..Default::default()
+                }
+            ),
+            100_000
+        );
+        assert_eq!(
+            p.cost_micros(
+                "other",
+                &Usage {
+                    output_tokens: 1_000_000,
+                    ..Default::default()
+                }
+            ),
+            9_000_000
+        );
     }
 }

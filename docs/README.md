@@ -14,6 +14,8 @@
 | [**Architecture & Roadmap**](architecture.md) | Engineers & Architects | System topology, Postgres task board & `SKIP LOCKED` claims, durable step replay, context handoffs, crate map, and phased roadmap |
 | [**Security & Compliance**](security-and-compliance.md) | Compliance, Risk & SecOps | Threat model, monotonic MNPI labels, brief & runtime taint lockouts, restricted-entity screening, SSRF & symlink defenses, Docker sandboxing, fail-closed approvals, and append-only audit logs |
 | [**Roles, Tools & MCP**](roles-and-mcp.md) | Platform Engineers | Built-in role design, custom `CADRE_ROLES` JSON schema, built-in tool catalog, and integrating internal data sources via stdio MCP servers (`CADRE_MCP_CONFIG`) |
+| [**Research, Coverage & Decisions**](research-and-decisions.md) | Research & Investment Teams | Entities and the supply-chain graph, sources, mechanically verified claims, the bitemporal metric store, EDGAR XBRL, triggers, theses with kill criteria, forecasts and calibration, the portfolio risk engine, and position proposals |
+| [**Operations**](operations.md) | Platform & Compliance | Compose and Kubernetes deployment, Bedrock/Vertex providers, operators and roles, wall crossings, the hash-chained audit log and WORM sink, metrics, backup and recovery |
 | [**Control Room API, CLI & Config**](api-and-cli.md) | Operators & Integrators | Full HTTP JSON API reference with curl examples, CLI command & flag reference, authentication (`CADRE_API_TOKEN`), and environment variable reference |
 
 ---

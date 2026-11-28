@@ -1,0 +1,32 @@
+# Non-secret configuration. Secrets (database URL, model keys, SEC user agent)
+# go in the cadre-secrets Secret below; create it from your secret manager.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: cadre-config
+  namespace: cadre
+data:
+  CADRE_BIND: "0.0.0.0:7878"
+  CADRE_MODEL: "anthropic"            # or "bedrock", "vertex", or a failover list "anthropic,bedrock"
+  CADRE_MAX_AGENTS: "200"
+  CADRE_MODEL_CONCURRENCY: "256"
+  CADRE_APPROVAL_TTL_SECS: "86400"
+  CADRE_OUTBOX_MAX_LABEL: "confidential"
+  CADRE_AUDIT_SINK_DIR: "/audit"
+  CADRE_DATA_DIR: "/data"
+  # In Kubernetes the safest sandbox is a dedicated, gVisor-backed Docker
+  # endpoint; see docs/operations.md. "local" runs commands in the pod itself.
+  CADRE_SANDBOX: "docker"
+  CADRE_SANDBOX_IMAGE: "cadre-research-sandbox:latest"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cadre-secrets
+  namespace: cadre
+type: Opaque
+stringData:
+  DATABASE_URL: "postgres://cadre:CHANGE_ME@cadre-postgres:5432/cadre?sslmode=require"
+  ANTHROPIC_API_KEY: ""
+  CADRE_SEC_USER_AGENT: "Example Research research@example.com"
+  CADRE_OUTBOX_WEBHOOKS: '{"alerts": "https://hooks.slack.com/services/CHANGE/ME"}'

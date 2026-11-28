@@ -1,13 +1,35 @@
 # cadre
 
-**Self-hosted Rust orchestration platform for persistent multi-agent departments — built for regulated environments.**
+**A governed agent swarm that keeps a source-verified model of the world, watches it continuously, and turns changes into checked, calibrated, decision-ready research. Self-hosted Rust, built for regulated investment firms.**
 
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
 [![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-d4a853)](https://ncvedi.github.io/cadre/)
-[![Rust](https://img.shields.io/badge/rust-1.80%2B-orange?logo=rust)](Cargo.toml)
+[![Rust](https://img.shields.io/badge/rust-1.87%2B-orange?logo=rust)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
 `cadre` runs coordinated swarms of Claude agents on long-horizon research, analysis, and software projects. Agents operate with strict separation of duties — **managers** plan and decompose goals, **workers** execute in isolated sandboxes, and **reviewers** independently verify deliverables before anything closes. A Postgres task board is the single source of truth, and Rust gateways enforce budgets, data-classification labels, untrusted-input taint tracking, restricted-entity screening, human approval gates, and an append-only audit log in code rather than prompts.
+
+### What a research desk gets
+
+- **Every number is checked mechanically.** Analysis deliverables are refused unless each figure is a verified claim:
+  - the quote is found in the stored source, and the number is found in the quote (allowing for units, scale and rounding);
+  - derived figures are recomputed in code from their inputs.
+- **A world model with time built in.** Entities, a typed supply-chain graph, full-text-searchable sources, and a **bitemporal metric store**. As-of queries never see the future, and SEC XBRL facts load point-in-time.
+- **Always-on coverage.**
+  - Signals (filings, transcripts, price moves, permits) fire triggers that open tasks; schedules run the morning brief, weekly red team and nightly risk pack.
+  - Postgres `NOTIFY` wakes the swarm in seconds.
+- **Theses with kill criteria.** Criteria are re-checked whenever their metric updates. A breach puts the thesis at risk, opens a priority review on the strongest model, and pages the team.
+- **Calibration as the real eval.** Agents make dated forecasts that are scored against published values (Brier score, interval coverage) by role and model, and people route models from the results.
+- **Portfolio risk.**
+  - Exposures, theme concentration, margin headroom and **the correlated fall that triggers a margin call**, liquidity, and AI-infrastructure stress scenarios with delta-gamma-vega options.
+  - Agents can only *propose* trades; each proposal carries its risk impact and 13D/13G flags to a person.
+- **Institutional controls.**
+  - Per-person operator tokens with roles and clearances, and audited wall crossings.
+  - Restricted lists expanded to tickers, identifiers and subsidiaries; MNPI flagged on ingestion; quarantined-reader taint.
+  - A hash-chained audit log with a write-once sink.
+  - Bedrock and Vertex for data residency, Kubernetes manifests and Prometheus metrics.
+
+See [Research, Coverage & Decisions](docs/research-and-decisions.md) and [Operations](docs/operations.md). Seed a demo desk with `./examples/research-showcase.sh` against a running server.
 
 <p align="center">
   <img src="docs/screenshots/overview.png" alt="cadre Control Room — Command Deck Overview" width="100%">
@@ -38,6 +60,8 @@ Browse the hosted documentation at **[ncvedi.github.io/cadre](https://ncvedi.git
 | [**Architecture & Roadmap**](docs/architecture.md) | Design principles, system topology, crate layout, durable execution, and multi-phase roadmap |
 | [**Security & Compliance**](docs/security-and-compliance.md) | Threat model, MNPI labels, taint lockouts, restricted-entity screening, SSRF/symlink defenses, sandboxes, audit trail |
 | [**Roles, Tools & MCP**](docs/roles-and-mcp.md) | Custom `CADRE_ROLES` JSON schema, built-in tool catalog, stdio MCP server config (`CADRE_MCP_CONFIG`) |
+| [**Research, Coverage & Decisions**](docs/research-and-decisions.md) | Entities, sources, verified claims, bitemporal metrics, EDGAR, triggers, theses, forecasts, risk, proposals |
+| [**Operations**](docs/operations.md) | Compose/Kubernetes, Bedrock/Vertex, operators and roles, wall crossings, audit chain, metrics, backups |
 | [**Control Room API, CLI & Config**](docs/api-and-cli.md) | Full HTTP API reference with examples, CLI reference, authentication, and all `CADRE_*` env vars |
 
 ## Contents
@@ -89,6 +113,7 @@ Requirements: **Rust 1.80+**, **Docker** (for Postgres and container sandboxes),
    ./target/release/cadre serve
    # In a second terminal:
    ./examples/showcase.sh http://127.0.0.1:7878
+   ./examples/research-showcase.sh http://127.0.0.1:7878   # theses, graph, metrics, a book
    ```
 
    Open [http://127.0.0.1:7878](http://127.0.0.1:7878).
@@ -177,6 +202,13 @@ Tasks automatically escalate to the stronger model after 3 attempts or 2 failed 
 | `cadre demo [--code] [--agents N] [--items N] [--real]` | Run end-to-end scenario with gate checks |
 | `cadre eval --suite FILE [--model mock\|anthropic]` | Run an evaluation suite ([`examples/eval-smoke.json`](examples/eval-smoke.json)) |
 | `cadre loadtest [--agents N] [--tasks N] [--latency-ms N]` | Benchmark orchestrator & Postgres throughput |
+| `cadre operator add\|list\|disable\|enable` | Per-person tokens, roles and clearances |
+| `cadre wall cross\|end\|list` | Wall crossings (per person, per project, audited) |
+| `cadre audit verify\|seal` | Hash-chained audit log |
+| `cadre signal KIND --entity REF --payload JSON` | Fire matching triggers |
+| `cadre brief <project>` | Morning brief: theses, alerts, new verified figures, what waits on people |
+| `cadre risk [book]` · `cadre calibration` | Risk pack · forecast calibration by role and model |
+| `cadre edgar-backfill NVDA MU ...` | Load SEC XBRL facts point-in-time into the metric store |
 
 ### HTTP API endpoints
 
@@ -205,6 +237,7 @@ All `/api/*` routes (except `GET /api/auth`) require `Authorization: Bearer <tok
 | `GET /api/approvals`, `POST /api/approvals/{id}` | List and approve/reject held tool calls |
 | `GET /api/samples`, `POST /api/samples/{task}` | List and decide reviewer spot checks |
 | `GET /api/agents/{id}/steps`, `POST /api/agents/{id}/stop` | Step-by-step durable replay and graceful stop |
+| Research, coverage, decisions, institutional | Entities, edges, metrics, sources, claims, signals, triggers, theses, digests, forecasts, calibration, routes, books, risk, scenarios, operators, wall crossings, audit verify, `/metrics`: see [the API reference](docs/api-and-cli.md#research-substrate) |
 
 ---
 
@@ -265,6 +298,12 @@ The model gateway supports prompt caching on system prompts and conversation pre
 | `CADRE_APPROVAL_TTL_SECS` | `86400` | Approval timeout before task escalates |
 | `CADRE_OPERATOR` | `$USER` | Default CLI operator name for audit logs |
 | `CADRE_TEST_ADMIN_URL` | `postgres://cadre:cadre@localhost:5432/postgres` | Postgres admin URL for integration test DBs |
+| `CADRE_SEC_USER_AGENT` | none | Enables the EDGAR tools (the SEC requires a name and contact) |
+| `CADRE_OUTBOX_WEBHOOKS` | none | Destination → webhook URL map for outbox delivery |
+| `CADRE_AUDIT_SINK_DIR` | none | Write-once JSONL copies of sealed audit events |
+| `CADRE_PRICES` | built-in | Per-model price overrides |
+
+Bedrock, Vertex and the remaining variables are in [the configuration reference](docs/api-and-cli.md#environment-variables).
 
 ---
 
@@ -312,7 +351,11 @@ The 5,000-agent run is bounded by the default 256 in-flight model-call semaphore
 
 ## Status & roadmap
 
-**Built and verified:**
+**Built and verified (mock model, real Postgres, 82 tests):**
+- Research substrate: entities and graph, sources, mechanically verified claims, citation-gated submissions, bitemporal metric store, EDGAR XBRL point-in-time loading, quarantined-reader taint
+- Coverage: signals, triggers and schedules, LISTEN/NOTIFY dispatch, theses with kill criteria, the change digest, webhook delivery, fan-out
+- Decisions: forecast ledger and calibration, model routing (upfront for high-stakes work, plus person-set routes), portfolio risk engine, approval-gated position proposals with 13D/13G checks
+- Institutional: operators with roles and clearances, wall crossings, cross-process agent caps, entity-expanded restricted screening, MNPI detection, a hash-chained audit log with a WORM sink, Bedrock/Vertex providers, Kubernetes manifests, Prometheus metrics, exact token accounting
 - Core task board, durable agent loop, context handoffs, and crash replay in Postgres
 - Manager / worker / reviewer roles with automatic model escalation and spawn governance
 - Model gateway (Anthropic Messages API client + mock provider), Tool gateway, MCP client, Docker & macOS sandboxes, and git worktree merge queue
@@ -321,9 +364,10 @@ The 5,000-agent run is bounded by the default 256 in-flight model-call semaphore
 
 **Planned (see [docs/architecture.md](docs/architecture.md)):**
 - Live end-to-end verification and benchmark run against the production Anthropic API (request serialization and gateway logic are unit-tested; no live paid API run has been recorded in this repo yet)
-- Bedrock and Vertex AI `ModelProvider` implementations
-- Warm sandbox pools, gVisor / Firecracker runtime options, and external WORM audit log sinks
-- Semantic vector search for institutional memory, SSO / multi-tenancy, and outbox delivery adapters (Slack, email, webhooks)
+- Live runs against the Bedrock and Vertex endpoints (request construction is unit-tested only)
+- OIDC/SSO, an external policy engine, multi-tenant isolation, warm sandbox pools and Firecracker
+- Embedding search alongside full-text search, batch-API earnings-season mode, red-team and librarian roles, and historical replay eval suites on the metric store
+- See [docs/roadmap-superpowered.md](docs/roadmap-superpowered.md) for the full plan and its status
 
 ---
 

@@ -1,0 +1,92 @@
+# Several replicas can share one database: claims are atomic, project agent
+# caps are enforced in Postgres, schedules fire through an atomic update, and
+# audit sealing takes an advisory lock. Agents that die with a pod are
+# recovered from their leases and durable steps.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cadre
+  namespace: cadre
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: cadre}
+  template:
+    metadata:
+      labels: {app: cadre}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: "/metrics"
+        prometheus.io/port: "7878"
+    spec:
+      # Use gVisor for an extra kernel boundary around agent tool execution.
+      # runtimeClassName: gvisor
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: cadre
+          image: cadre:latest
+          args: ["serve"]
+          ports: [{containerPort: 7878, name: http}]
+          envFrom:
+            - configMapRef: {name: cadre-config}
+            - secretRef: {name: cadre-secrets}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: "1", memory: 1Gi}
+            limits: {cpu: "4", memory: 4Gi}
+          readinessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: http}
+            periodSeconds: 20
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: audit, mountPath: /audit}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: data
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        # Mount write-once storage here (e.g. a CSI driver for an S3 bucket
+        # with Object Lock in compliance mode) so sealed audit lines are WORM.
+        - name: audit
+          persistentVolumeClaim: {claimName: cadre-audit}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cadre
+  namespace: cadre
+spec:
+  selector: {app: cadre}
+  ports: [{port: 80, targetPort: http, name: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: cadre
+  namespace: cadre
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: {app: cadre}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: cadre-audit
+  namespace: cadre
+spec:
+  accessModes: ["ReadWriteMany"]
+  resources:
+    requests: {storage: 50Gi}

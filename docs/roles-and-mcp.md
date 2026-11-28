@@ -119,6 +119,19 @@ Every tool invocation passes through `ToolGateway` for role allowlisting, restri
 | | `run_command` | Execute a command inside the isolated Docker (or local macOS) sandbox |
 | **External** | `fetch_url` | HTTPS GET against `CADRE_FETCH_ALLOWLIST`; wraps output in `<untrusted>` and taints the session |
 | | `post_external_message` | Always held for human approval; blocked for tainted sessions; approved payloads queue to `outbox` |
+| **Research** | `find_entity`, `upsert_entity`, `link_entities`, `graph_neighbors` | Entities with identifiers and aliases; the typed, sourced supply-chain graph |
+| | `add_source`, `search_sources`, `read_source` | Store and full-text search documents; MNPI detection on store; untrusted sources taint readers |
+| | `record_claim`, `search_claims` | Quoted or derived claims, verified mechanically on record; tainted authors' statements withheld from readers |
+| | `query_metric` | Bitemporal metric history as of a date |
+| | `run_python` | Python in the network-less sandbox; scripts kept under `analysis/` |
+| | `edgar_lookup`, `edgar_filings`, `edgar_fetch_filing`, `edgar_xbrl_facts` | SEC EDGAR (arguments screened against the restricted list) |
+| **Coverage** | `create_thesis`, `update_thesis`, `add_thesis_evidence` | Theses with kill criteria; audited confidence and status changes |
+| | `create_subtasks` | Fan one template out over up to 200 items within budget |
+| **Decisions** | `make_forecast` | Numeric (point + 80% interval) or binary forecasts, scored when the metric is published |
+| | `risk_report` | The book's risk pack |
+| | `propose_position` | Computes risk impact and compliance flags, then files an approval; only a person's approval queues the order |
+
+Analysis and document submissions are refused unless every claim is verified and every figure in the summary is backed by one (see [Research & Decisions](research-and-decisions.md)).
 
 ---
 

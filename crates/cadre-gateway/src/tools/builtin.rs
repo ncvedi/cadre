@@ -18,32 +18,18 @@ use uuid::Uuid;
 use super::{Tool, ToolCx, ToolOutput, TurnEnd};
 use crate::sandbox::resolve_in;
 
-fn obj(props: Value, required: &[&str]) -> Value {
+pub(crate) fn obj(props: Value, required: &[&str]) -> Value {
     json!({"type": "object", "properties": props, "required": required, "additionalProperties": false})
 }
 
-fn parse<T: DeserializeOwned>(v: Value) -> Result<T> {
+pub(crate) fn parse<T: DeserializeOwned>(v: Value) -> Result<T> {
     let v = if v.is_null() { json!({}) } else { v };
     serde_json::from_value(v).map_err(|e| anyhow!("invalid input: {e}"))
 }
 
-fn workspace<'a>(cx: &'a ToolCx<'_>) -> Result<&'a Path> {
+pub(crate) fn workspace<'a>(cx: &'a ToolCx<'_>) -> Result<&'a Path> {
     cx.workspace
         .ok_or_else(|| anyhow!("this role has no workspace"))
-}
-
-macro_rules! tool {
-    ($ty:ident, $name:literal, $desc:expr, $schema:expr, |$cx:ident, $input:ident| $body:block) => {
-        pub struct $ty;
-        #[async_trait]
-        impl Tool for $ty {
-            fn spec(&self) -> ToolSpec {
-                ToolSpec { name: $name.into(), description: $desc.into(), input_schema: $schema }
-            }
-            #[allow(unused_variables)]
-            async fn call(&self, $cx: &ToolCx<'_>, $input: Value) -> Result<ToolOutput> $body
-        }
-    };
 }
 
 pub fn all() -> Vec<Arc<dyn Tool>> {
@@ -162,7 +148,7 @@ struct NoteIn {
 }
 
 tool!(
-    UpdateProgress,
+    screened UpdateProgress,
     "update_progress",
     "Post a short progress note on your task. The board, not chat, is where progress lives.",
     obj(json!({"note": {"type": "string"}}), &["note"]),
@@ -193,7 +179,7 @@ struct CreateSubtaskIn {
     high_stakes: bool,
 }
 
-tool!(CreateSubtask, "create_subtask",
+tool!(screened CreateSubtask, "create_subtask",
     "Create a subtask of your task. Give a clear goal and acceptance criteria a reviewer can check. \
      kind is code, analysis, document, action or workstream. depends_on lists task ids that must finish first.",
     obj(json!({
@@ -253,7 +239,7 @@ struct SubmitIn {
     evidence: Value,
 }
 
-tool!(SubmitForReview, "submit_for_review",
+tool!(screened SubmitForReview, "submit_for_review",
     "Finish your work and send it for independent review, with a summary and evidence (files changed, checks run and their output). You cannot mark your own work done.",
     obj(json!({"summary": {"type": "string"}, "evidence": {"type": "object"}}), &["summary"]),
     |cx, input| {
@@ -263,6 +249,11 @@ tool!(SubmitForReview, "submit_for_review",
             let open = cx.store.children(task.id).await?.into_iter().filter(|c| !c.state.is_terminal()).count();
             if open > 0 {
                 bail!("{open} subtasks are not finished yet; call wait_for_subtasks");
+            }
+        }
+        if matches!(task.kind, TaskKind::Analysis | TaskKind::Document) && cx.agent.project.require_citations {
+            if let Some(problems) = super::research::citation_problems(cx, &i.summary).await? {
+                bail!("Not submitted: every figure in an analysis deliverable must be a verified claim.\n{problems}");
             }
         }
         let needs_checks = task.kind == TaskKind::Code && cx.agent.project.test_command.is_some();
@@ -434,7 +425,7 @@ struct SpecIn {
     spec: String,
 }
 
-tool!(UpdateSpec, "update_spec",
+tool!(screened UpdateSpec, "update_spec",
     "Replace the project spec: goal, scope, constraints, interfaces between workstreams and the decision record. Every agent reads it; every version is kept.",
     obj(json!({"spec": {"type": "string"}}), &["spec"]),
     |cx, input| {
@@ -499,7 +490,7 @@ struct MemoryWriteIn {
     body: String,
 }
 
-tool!(MemoryWrite, "memory_write",
+tool!(screened MemoryWrite, "memory_write",
     "Record a decision, convention, known issue, glossary term or how-to in project memory for later agents.",
     obj(json!({
         "kind": {"type": "string", "enum": ["decision", "convention", "known_issue", "glossary", "howto", "note"]},
@@ -522,7 +513,7 @@ struct SendIn {
     body: String,
 }
 
-tool!(SendMessage, "send_message",
+tool!(screened SendMessage, "send_message",
     "Post to a project channel (for example \"project\" or \"managers\"). Messages carry your current label.",
     obj(json!({"channel": {"type": "string"}, "body": {"type": "string"}}), &["channel", "body"]),
     |cx, input| {

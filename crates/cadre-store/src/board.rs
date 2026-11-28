@@ -320,43 +320,74 @@ impl Store {
         if limit <= 0 {
             return Ok(vec![]);
         }
-        let (states, kinds) = rule.pairs();
-        let rs = sqlx::query(
-            "WITH c AS (
-                SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id
-                WHERE p.status = 'active' AND t.owner_agent IS NULL
-                  AND (t.state, t.kind) IN (SELECT * FROM UNNEST($1::text[], $2::text[]))
-                  AND t.classification <= $3
-                  AND t.project_id = $4
-                  AND (NOT $5 OR t.checks_passed)
-                ORDER BY (t.priority + t.dependents) DESC, t.created_at
-                LIMIT $6
-                FOR UPDATE OF t SKIP LOCKED),
-             u AS (
-                UPDATE tasks t SET owner_agent = gen_random_uuid(),
-                    lease_expires_at = now() + make_interval(secs => $7),
-                    state = CASE WHEN t.state IN ('ready', 'changes_needed') THEN 'working' ELSE t.state END,
-                    attempts = t.attempts + CASE WHEN t.state IN ('ready', 'changes_needed') THEN 1 ELSE 0 END,
-                    updated_at = now()
-                FROM c WHERE t.id = c.id
-                RETURNING t.*),
-             e AS (
-                INSERT INTO events (project_id, task_id, agent_id, actor, kind, classification, payload)
-                SELECT project_id, id, owner_agent, 'agent:' || owner_agent, 'task_claimed', classification,
-                       jsonb_build_object('state', state, 'attempt', attempts)
-                FROM u)
-             SELECT * FROM u",
+        let mut conn = self.pool.acquire().await?;
+        claim_batch_on(&mut conn, project_id, rule, clearance, limit, lease_secs).await
+    }
+
+    /// Claim work for one role within the project's agent cap, counted in the
+    /// database so the cap holds across every orchestrator process sharing it.
+    /// A per-project advisory lock serializes concurrent claimers, and the new
+    /// agents are recorded in the same transaction, so two processes can never
+    /// both see room for the last slot.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn claim_capped(
+        &self,
+        project_id: Uuid,
+        role: &str,
+        model: &str,
+        rule: &ClaimRule,
+        clearance: Classification,
+        max_agents: i64,
+        process_free: i64,
+        lease_secs: f64,
+    ) -> Result<Vec<Task>> {
+        if process_free <= 0 || max_agents <= 0 {
+            return Ok(vec![]);
+        }
+        let mut tx = self.pool.begin().await?;
+        sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended($1::text, 7))")
+            .bind(project_id)
+            .execute(&mut *tx)
+            .await?;
+        let running: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM agents WHERE project_id = $1 AND status IN ('running', 'stopping')",
         )
-        .bind(&states)
-        .bind(&kinds)
-        .bind(clearance.as_i16())
         .bind(project_id)
-        .bind(rule.require_checks)
-        .bind(limit)
-        .bind(lease_secs)
-        .fetch_all(&self.pool)
+        .fetch_one(&mut *tx)
         .await?;
-        rs.iter().map(rows::task).collect()
+        let limit = (max_agents - running).min(process_free);
+        if limit <= 0 {
+            tx.commit().await?;
+            return Ok(vec![]);
+        }
+        let tasks = claim_batch_on(&mut tx, project_id, rule, clearance, limit, lease_secs).await?;
+        if !tasks.is_empty() {
+            let ids: Vec<Uuid> = tasks.iter().filter_map(|t| t.owner_agent).collect();
+            let task_ids: Vec<Uuid> = tasks.iter().map(|t| t.id).collect();
+            let labels: Vec<i16> = tasks.iter().map(|t| t.classification.as_i16()).collect();
+            sqlx::query(
+                "WITH a AS (
+                    INSERT INTO agents (id, project_id, role, task_id, status, clearance, max_label, model)
+                    SELECT id, $4, $5, task_id, 'running', $6, label, $7
+                    FROM UNNEST($1::uuid[], $2::uuid[], $3::smallint[]) AS x(id, task_id, label)
+                    RETURNING id, task_id)
+                 INSERT INTO events (project_id, task_id, agent_id, actor, kind, payload)
+                 SELECT $4, task_id, id, 'orchestrator', 'agent_started',
+                        jsonb_build_object('role', $5::text, 'model', $7::text)
+                 FROM a",
+            )
+            .bind(&ids)
+            .bind(&task_ids)
+            .bind(&labels)
+            .bind(project_id)
+            .bind(role)
+            .bind(clearance.as_i16())
+            .bind(model)
+            .execute(&mut *tx)
+            .await?;
+        }
+        tx.commit().await?;
+        Ok(tasks)
     }
 
     /// Extend a lease. Returns false if the agent no longer owns the task.
@@ -1021,4 +1052,52 @@ pub(crate) fn truncate(s: &str, max: usize) -> String {
         end -= 1;
     }
     format!("{}… [truncated {} bytes]", &s[..end], s.len() - end)
+}
+
+/// The batched claim statement, on any connection (pool or transaction).
+async fn claim_batch_on(
+    conn: &mut sqlx::PgConnection,
+    project_id: Uuid,
+    rule: &ClaimRule,
+    clearance: Classification,
+    limit: i64,
+    lease_secs: f64,
+) -> Result<Vec<Task>> {
+    let (states, kinds) = rule.pairs();
+    let rs = sqlx::query(
+        "WITH c AS (
+            SELECT t.id FROM tasks t JOIN projects p ON p.id = t.project_id
+            WHERE p.status = 'active' AND t.owner_agent IS NULL
+              AND (t.state, t.kind) IN (SELECT * FROM UNNEST($1::text[], $2::text[]))
+              AND t.classification <= $3
+              AND t.project_id = $4
+              AND (NOT $5 OR t.checks_passed)
+            ORDER BY (t.priority + t.dependents) DESC, t.created_at
+            LIMIT $6
+            FOR UPDATE OF t SKIP LOCKED),
+         u AS (
+            UPDATE tasks t SET owner_agent = gen_random_uuid(),
+                lease_expires_at = now() + make_interval(secs => $7),
+                state = CASE WHEN t.state IN ('ready', 'changes_needed') THEN 'working' ELSE t.state END,
+                attempts = t.attempts + CASE WHEN t.state IN ('ready', 'changes_needed') THEN 1 ELSE 0 END,
+                updated_at = now()
+            FROM c WHERE t.id = c.id
+            RETURNING t.*),
+         e AS (
+            INSERT INTO events (project_id, task_id, agent_id, actor, kind, classification, payload)
+            SELECT project_id, id, owner_agent, 'agent:' || owner_agent, 'task_claimed', classification,
+                   jsonb_build_object('state', state, 'attempt', attempts)
+            FROM u)
+         SELECT * FROM u",
+    )
+    .bind(&states)
+    .bind(&kinds)
+    .bind(clearance.as_i16())
+    .bind(project_id)
+    .bind(rule.require_checks)
+    .bind(limit)
+    .bind(lease_secs)
+    .fetch_all(&mut *conn)
+    .await?;
+    rs.iter().map(rows::task).collect()
 }

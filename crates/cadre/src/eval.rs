@@ -33,6 +33,10 @@ pub struct EvalArgs {
     agents: i32,
     #[arg(long, default_value_t = 1800)]
     timeout_secs: u64,
+    /// Write a JSON report (per-task outcome, cost, model calls, timing) here.
+    /// Commit reports from live runs under `bench/` so results are on record.
+    #[arg(long)]
+    report: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -84,6 +88,8 @@ pub async fn run(a: EvalArgs) -> Result<()> {
         ids.push(store.create_task(&nt).await?.id);
     }
 
+    let started = std::time::Instant::now();
+    let started_at = chrono::Utc::now();
     let orch = Orchestrator::scoped(deps.clone(), [project.id]);
     let idle = orch
         .run_until_idle(Duration::from_secs(a.timeout_secs))
@@ -91,6 +97,7 @@ pub async fn run(a: EvalArgs) -> Result<()> {
 
     let mut accepted = 0;
     let mut correct = 0;
+    let mut rows = vec![];
     println!(
         "{:<40} {:<16} {:<8} {:>10}",
         "task", "state", "correct", "cost"
@@ -110,6 +117,15 @@ pub async fn run(a: EvalArgs) -> Result<()> {
         if ok {
             correct += 1;
         }
+        rows.push(serde_json::json!({
+            "title": spec.title,
+            "task_id": task.id,
+            "state": task.state.as_str(),
+            "correct": ok,
+            "attempts": task.attempts,
+            "review_rounds": task.review_rounds,
+            "cost_usd": micros_to_usd(task.spent_micros),
+        }));
         println!(
             "{:<40} {:<16} {:<8} {:>10}",
             spec.title,
@@ -120,6 +136,32 @@ pub async fn run(a: EvalArgs) -> Result<()> {
     }
     let m = store.project_metrics(project.id).await?;
     let n = suite.tasks.len().max(1);
+    if let Some(path) = &a.report {
+        let report = serde_json::json!({
+            "suite": suite.name,
+            "model": a.model,
+            "agents": a.agents,
+            "started_at": started_at,
+            "elapsed_secs": started.elapsed().as_secs_f64(),
+            "finished": idle,
+            "project_id": project.id,
+            "tasks": rows,
+            "accepted": accepted,
+            "correct": correct,
+            "total": suite.tasks.len(),
+            "total_cost_usd": micros_to_usd(m.spent_micros),
+            "cost_per_correct_usd": if correct > 0 { Some(micros_to_usd(m.spent_micros / correct)) } else { None },
+            "reviewer_precision": if accepted > 0 { Some(correct as f64 / accepted as f64) } else { None },
+            "metrics": m,
+        });
+        if let Some(dir) = std::path::Path::new(path).parent() {
+            if !dir.as_os_str().is_empty() {
+                std::fs::create_dir_all(dir)?;
+            }
+        }
+        std::fs::write(path, serde_json::to_string_pretty(&report)?)?;
+        println!("report written to {path}");
+    }
     println!(
         "\nsuite: {}   model: {}   {}",
         suite.name,

@@ -4,10 +4,17 @@
 //! vocabulary (tasks, labels, roles, model messages) and the traits that the
 //! replaceable backends implement.
 
+pub mod coverage;
+pub mod evidence;
+pub mod forecast;
+pub mod formula;
 pub mod label;
+pub mod mnpi;
 pub mod model;
 pub mod money;
+pub mod risk;
 pub mod role;
+pub mod screen;
 pub mod task;
 
 pub use label::Classification;
@@ -16,4 +23,5 @@ pub use model::{
 };
 pub use money::{micros_to_usd, usd_to_micros};
 pub use role::{ClaimClause, ClaimRule, RoleConfig, Roles};
+pub use screen::{Screen, Term, TermKind};
 pub use task::{NewProject, NewTask, Project, ProjectStatus, Task, TaskKind, TaskState};
