@@ -9,7 +9,7 @@ This guide walks through installing `cadre`, running your first mock and code-me
 ## Prerequisites
 
 - **Rust 1.80+** (`rustup` / `cargo`)
-- **Postgres 14+** (or Docker Compose using the bundled [`docker-compose.yml`](../docker-compose.yml))
+- **Postgres 14+** (or Docker Compose using the bundled [`docker-compose.yml`](https://github.com/ncvedi/cadre/blob/main/docker-compose.yml))
 - **git** (required for code tasks, worktrees, and the merge queue)
 - **Docker** *(optional, strongly recommended for production isolation)* — if Docker is unavailable, `cadre` falls back to a local development sandbox (`sandbox-exec` on macOS).
 
@@ -32,7 +32,7 @@ createdb cadre
 export DATABASE_URL="postgres://<user>:<pass>@localhost:5432/cadre"
 ```
 
-Schema migrations in [`crates/cadre-store/migrations/`](../crates/cadre-store/migrations) apply automatically on startup, or explicitly via `cadre migrate`.
+Schema migrations in [`crates/cadre-store/migrations/`](https://github.com/ncvedi/cadre/tree/main/crates/cadre-store/migrations) apply automatically on startup, or explicitly via `cadre migrate`.
 
 ### 2. Build
 
@@ -157,7 +157,7 @@ Eval suites measure **accepted rate**, **ground-truth correct rate**, **reviewer
 ./target/release/cadre eval --suite examples/eval-smoke.json --model anthropic
 ```
 
-Suite JSON schema ([`examples/eval-smoke.json`](../examples/eval-smoke.json)):
+Suite JSON schema ([`examples/eval-smoke.json`](https://github.com/ncvedi/cadre/blob/main/examples/eval-smoke.json)):
 
 ```json
 {

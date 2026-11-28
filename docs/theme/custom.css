@@ -1,0 +1,42 @@
+/* Institutional obsidian-slate + brass polish for cadre docs */
+:root {
+  --content-max-width: 860px;
+}
+
+.ayu {
+  --bg: #07090d;
+  --sidebar-bg: #0c0f16;
+  --sidebar-active: #d4a853;
+  --links: #6ea8ff;
+  --inline-code-color: #e6c67c;
+  --table-header-bg: #121722;
+  --table-alternate-bg: #0d1119;
+  --quote-bg: #0f141e;
+  --quote-border: #d4a853;
+}
+
+.coal, .navy {
+  --sidebar-active: #d4a853;
+}
+
+.content main img {
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  margin: 1rem 0;
+}
+
+.content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92em;
+}
+
+.content table th {
+  text-align: left;
+  font-weight: 600;
+}
+
+.sidebar .chapter-item.expanded > a.active {
+  font-weight: 600;
+}

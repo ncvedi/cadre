@@ -3,6 +3,7 @@
 **Self-hosted Rust orchestration platform for persistent multi-agent departments — built for regulated environments.**
 
 [![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-GitHub%20Pages-d4a853)](https://ncvedi.github.io/cadre/)
 [![Rust](https://img.shields.io/badge/rust-1.80%2B-orange?logo=rust)](Cargo.toml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -29,7 +30,7 @@
 
 ## Documentation
 
-Full guides live in [`docs/`](docs/README.md):
+Browse the hosted documentation at **[ncvedi.github.io/cadre](https://ncvedi.github.io/cadre/)** or read the Markdown source in [`docs/`](docs/README.md):
 
 | Guide | Topics |
 | --- | --- |

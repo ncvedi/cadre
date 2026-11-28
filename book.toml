@@ -1,0 +1,28 @@
+[book]
+title = "cadre"
+description = "Self-hosted Rust orchestration platform for persistent multi-agent departments — built for regulated environments."
+authors = ["Neil Chaturvedi"]
+language = "en"
+src = "docs"
+
+[build]
+build-dir = "book"
+create-missing = false
+
+[output.html]
+default-theme = "ayu"
+preferred-dark-theme = "ayu"
+git-repository-url = "https://github.com/ncvedi/cadre"
+git-repository-icon = "fa-github"
+edit-url-template = "https://github.com/ncvedi/cadre/edit/main/{path}"
+site-url = "/cadre/"
+additional-css = ["docs/theme/custom.css"]
+
+[output.html.fold]
+enable = true
+level = 1
+
+[output.html.search]
+enable = true
+limit-results = 25
+copy-js = true
