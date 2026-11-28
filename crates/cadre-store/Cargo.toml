@@ -1,0 +1,18 @@
+[package]
+name = "cadre-store"
+description = "Postgres storage: task board, event log, durable agent steps, memory, approvals"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+cadre-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

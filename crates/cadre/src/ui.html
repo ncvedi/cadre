@@ -1,0 +1,2076 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>cadre · Control Room</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23090C12'/%3E%3Crect x='6' y='7' width='20' height='3.5' rx='1.5' fill='%23D4AF64'/%3E%3Crect x='6' y='14.25' width='14' height='3.5' rx='1.5' fill='%234F82FF'/%3E%3Crect x='6' y='21.5' width='18' height='3.5' rx='1.5' fill='%232EC486'/%3E%3C/svg%3E">
+<style>
+/* ===================================================================
+   Design tokens — institutional control plane
+   =================================================================== */
+:root {
+  --font: "Inter var", Inter, -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  --mono: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+  --radius: 10px;
+  --radius-sm: 7px;
+  --sidebar: 256px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+}
+:root, [data-theme="dark"] {
+  --bg: #07090d;
+  --bg-2: #0b0e14;
+  --surface: #10141c;
+  --surface-2: #151a24;
+  --surface-3: #1b2230;
+  --hover: rgba(148, 163, 184, .065);
+  --line: rgba(148, 163, 184, .095);
+  --line-2: rgba(148, 163, 184, .17);
+  --text: #eaeef5;
+  --text-2: #9ea8ba;
+  --text-3: #667084;
+  --accent: #4f82ff;
+  --accent-2: #7ea5ff;
+  --accent-soft: rgba(79, 130, 255, .13);
+  --gold: #d4af64;
+  --gold-soft: rgba(212, 175, 100, .13);
+  --green: #2ec486;
+  --green-soft: rgba(46, 196, 134, .12);
+  --amber: #e8a838;
+  --amber-soft: rgba(232, 168, 56, .13);
+  --red: #ef5358;
+  --red-soft: rgba(239, 83, 88, .13);
+  --violet: #a78bfa;
+  --violet-soft: rgba(167, 139, 250, .13);
+  --teal: #34c2c2;
+  --teal-soft: rgba(52, 194, 194, .13);
+  --slate: #7a8497;
+  --slate-soft: rgba(122, 132, 151, .14);
+  --shadow: 0 1px 0 rgba(255, 255, 255, .03) inset, 0 12px 32px -14px rgba(0, 0, 0, .62);
+  --shadow-lg: 0 28px 90px -20px rgba(0, 0, 0, .78), 0 0 0 1px var(--line-2);
+  --glow: radial-gradient(1100px 460px at 72% -12%, rgba(79, 130, 255, .075), transparent 62%),
+          radial-gradient(760px 380px at 0% 0%, rgba(212, 175, 100, .045), transparent 60%);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f4f6f9;
+  --bg-2: #fafbfd;
+  --surface: #ffffff;
+  --surface-2: #f7f9fc;
+  --surface-3: #edf1f7;
+  --hover: rgba(15, 23, 42, .04);
+  --line: rgba(15, 23, 42, .085);
+  --line-2: rgba(15, 23, 42, .14);
+  --text: #0c1220;
+  --text-2: #485266;
+  --text-3: #808a9e;
+  --accent: #2754e6;
+  --accent-2: #2754e6;
+  --accent-soft: rgba(39, 84, 230, .09);
+  --gold: #9a7424;
+  --gold-soft: rgba(154, 116, 36, .11);
+  --green: #128559;
+  --green-soft: rgba(18, 133, 89, .1);
+  --amber: #b36e12;
+  --amber-soft: rgba(179, 110, 18, .1);
+  --red: #cf343a;
+  --red-soft: rgba(207, 52, 58, .09);
+  --violet: #6846db;
+  --violet-soft: rgba(104, 70, 219, .09);
+  --teal: #118285;
+  --teal-soft: rgba(17, 130, 133, .09);
+  --slate: #646d80;
+  --slate-soft: rgba(100, 109, 128, .1);
+  --shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 8px 24px -12px rgba(15, 23, 42, .11);
+  --shadow-lg: 0 24px 80px -20px rgba(15, 23, 42, .28), 0 0 0 1px var(--line-2);
+  --glow: radial-gradient(1200px 500px at 70% -10%, rgba(39, 84, 230, .05), transparent 60%);
+  color-scheme: light;
+}
+
+/* ===================================================================
+   Base
+   =================================================================== */
+* { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 13.5px/1.5 var(--font); letter-spacing: -.004em;
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  font-feature-settings: "cv11", "ss01", "ss03";
+}
+button, input, textarea, select { font: inherit; color: inherit; letter-spacing: inherit; }
+a { color: var(--accent-2); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 2px; }
+.num, .tab { font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--mono); font-size: 12px; }
+::selection { background: var(--accent-soft); }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 10px; border: 3px solid transparent; background-clip: content-box; }
+::-webkit-scrollbar-track { background: transparent; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+svg.i { width: 15px; height: 15px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ===================================================================
+   App shell
+   =================================================================== */
+.app { display: grid; grid-template-columns: var(--sidebar) minmax(0, 1fr); min-height: 100vh; }
+.sidebar {
+  position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column;
+  background: var(--bg-2); border-right: 1px solid var(--line); padding: 15px 12px 12px;
+}
+.brand { display: flex; align-items: center; gap: 10px; padding: 2px 6px 14px; }
+.brand-name { font-size: 16.5px; font-weight: 680; letter-spacing: -.025em; line-height: 1.1; }
+.brand-sub { font-size: 10px; color: var(--gold); text-transform: uppercase; letter-spacing: .16em; font-weight: 650; margin-top: 2px; }
+.switcher {
+  width: 100%; display: flex; align-items: center; gap: 10px; text-align: left; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px 10px;
+  transition: border-color .15s, background .15s;
+}
+.switcher:hover { border-color: var(--line-2); background: var(--surface-2); }
+.switcher .avatar {
+  width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; font-weight: 680; font-size: 11.5px; color: #fff; flex: none;
+  background: linear-gradient(135deg, var(--accent), #2b458c); border: 1px solid rgba(255,255,255,.12);
+}
+.switcher .meta { min-width: 0; flex: 1; }
+.switcher .t { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+.switcher .s { font-size: 11px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.nav { margin-top: 12px; display: grid; gap: 2px; overflow-y: auto; padding-bottom: 8px; }
+.nav-label { font-size: 10px; text-transform: uppercase; letter-spacing: .14em; color: var(--text-3); padding: 12px 10px 5px; font-weight: 650; }
+.nav a {
+  display: flex; align-items: center; gap: 9px; padding: 7px 10px; border-radius: 8px; color: var(--text-2);
+  font-weight: 520; font-size: 13px; text-decoration: none; position: relative; transition: background .12s, color .12s;
+}
+.nav a:hover { background: var(--hover); color: var(--text); }
+.nav a.active { background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.nav a.active::before { content: ""; position: absolute; left: -12px; top: 7px; bottom: 7px; width: 2.5px; border-radius: 2px; background: var(--gold); }
+.nav a .count { margin-left: auto; font-size: 11px; font-weight: 650; color: var(--text-3); font-variant-numeric: tabular-nums; }
+.nav a .count.hot { background: var(--amber); border-radius: 10px; padding: 0 6.5px; line-height: 17px; color: #1a1102; }
+.nav a .count.red { background: var(--red); border-radius: 10px; padding: 0 6.5px; line-height: 17px; color: #fff; }
+
+.side-foot { margin-top: auto; border-top: 1px solid var(--line); padding: 10px 4px 0; display: grid; gap: 7px; font-size: 11.5px; color: var(--text-3); }
+.side-foot .row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.op-btn {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 8px; border-radius: 7px;
+  border: 1px solid var(--line); background: var(--surface); cursor: pointer; text-align: left; transition: border-color .14s;
+}
+.op-btn:hover { border-color: var(--line-2); background: var(--surface-2); }
+.op-av { width: 20px; height: 20px; border-radius: 5px; display: grid; place-items: center; background: var(--gold-soft); color: var(--gold); font-size: 10px; font-weight: 700; flex: none; }
+.live-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 var(--green); animation: ping 2s infinite; flex: none; }
+.live-dot.off { background: var(--red); animation: none; }
+@keyframes ping { 0% { box-shadow: 0 0 0 0 rgba(46, 196, 134, .45); } 70% { box-shadow: 0 0 0 7px rgba(46, 196, 134, 0); } 100% { box-shadow: 0 0 0 0 rgba(46, 196, 134, 0); } }
+
+.main { min-width: 0; background: var(--glow), var(--bg); background-attachment: fixed; display: flex; flex-direction: column; }
+.topbar {
+  position: sticky; top: 0; z-index: 20; height: 56px; display: flex; align-items: center; gap: 10px; padding: 0 28px;
+  background: color-mix(in srgb, var(--bg) 85%, transparent); backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px); border-bottom: 1px solid var(--line);
+}
+.crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; }
+.crumbs .c1 { color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 210px; font-size: 13px; }
+.crumbs .c2 { font-weight: 620; white-space: nowrap; flex: none; font-size: 13.5px; }
+.crumbs .sep { color: var(--text-3); flex: none; }
+.spacer { flex: 1; }
+.ticker {
+  display: inline-flex; align-items: center; gap: 10px; padding: 5px 11px; border-radius: 7px; white-space: nowrap; flex: none;
+  background: var(--surface); border: 1px solid var(--line); font-size: 11.5px; color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.ticker > span { white-space: nowrap; }
+.ticker b { color: var(--text); font-weight: 600; margin-left: 3px; }
+.ticker .div { width: 1px; height: 12px; background: var(--line-2); flex: none; }
+.search-btn {
+  display: flex; align-items: center; gap: 8px; width: 168px; flex: none; white-space: nowrap; padding: 6px 10px; border-radius: 8px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--line); color: var(--text-3); font-size: 12.5px; transition: border-color .15s;
+}
+.search-btn:hover { border-color: var(--line-2); color: var(--text-2); }
+.search-btn kbd, kbd { margin-left: auto; font: 500 10.5px var(--mono); color: var(--text-3); border: 1px solid var(--line-2); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; background: var(--surface-2); }
+.content { padding: 24px 28px 64px; max-width: 1560px; width: 100%; margin: 0 auto; }
+
+/* ===================================================================
+   Controls
+   =================================================================== */
+.btn {
+  display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 7px; cursor: pointer;
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--text); font-weight: 560; font-size: 12.5px;
+  transition: background .12s, border-color .12s, transform .06s, box-shadow .12s; white-space: nowrap; text-decoration: none !important;
+}
+.btn:hover { background: var(--surface-2); border-color: color-mix(in srgb, var(--text-3) 42%, transparent); }
+.btn:active { transform: translateY(.5px); }
+.btn.primary { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 1px 0 rgba(255, 255, 255, .16) inset, 0 6px 16px -6px var(--accent); }
+.btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #fff); }
+.btn.success { background: var(--green); border-color: transparent; color: #04140d; }
+.btn.success:hover { background: color-mix(in srgb, var(--green) 88%, #fff); }
+.btn.danger { color: var(--red); border-color: color-mix(in srgb, var(--red) 35%, transparent); background: transparent; }
+.btn.danger:hover { background: var(--red-soft); }
+.btn.danger.solid { background: var(--red); color: #fff; border-color: transparent; }
+.btn.ghost { background: transparent; border-color: transparent; color: var(--text-2); }
+.btn.ghost:hover { background: var(--hover); color: var(--text); }
+.btn.sm { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 6px; }
+.btn.icon { width: 30px; height: 30px; padding: 0; justify-content: center; }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+.input, textarea.input, select.input {
+  width: 100%; height: 35px; padding: 0 11px; border-radius: 7px; border: 1px solid var(--line-2); background: var(--surface-2);
+  transition: border-color .15s, box-shadow .15s; outline: none; font-size: 13px;
+}
+textarea.input { height: auto; min-height: 84px; padding: 9px 11px; resize: vertical; line-height: 1.5; }
+.input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.field { display: grid; gap: 5px; }
+.field label { font-size: 11.5px; font-weight: 600; color: var(--text-2); }
+.field .hint { font-size: 11px; color: var(--text-3); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.check { display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text-2); }
+.check input { accent-color: var(--accent); width: 14px; height: 14px; }
+.seg { display: inline-flex; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 2px; gap: 2px; flex-wrap: wrap; }
+.seg button { border: 0; background: transparent; color: var(--text-2); padding: 4px 9px; border-radius: 5px; cursor: pointer; font-size: 12px; font-weight: 560; transition: background .1s, color .1s; }
+.seg button.on { background: var(--surface-3); color: var(--text); box-shadow: 0 0 0 1px var(--line-2); }
+.toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.toolbar .input { width: 240px; height: 30px; font-size: 12.5px; }
+
+/* ===================================================================
+   Surfaces and typography
+   =================================================================== */
+.page-head { display: flex; align-items: flex-end; gap: 16px; margin-bottom: 18px; flex-wrap: wrap; }
+.page-head h1 { margin: 0; font-size: 22px; font-weight: 660; letter-spacing: -.025em; line-height: 1.15; }
+.page-head .sub { color: var(--text-2); margin-top: 5px; max-width: 780px; font-size: 13px; }
+.eyebrow { font-size: 10.5px; text-transform: uppercase; letter-spacing: .14em; color: var(--text-3); font-weight: 650; margin-bottom: 6px; display: flex; align-items: center; gap: 8px; }
+.eyebrow .pill { text-transform: none; letter-spacing: 0; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); min-width: 0; }
+.panel-h { display: flex; align-items: center; gap: 10px; padding: 13px 16px 0; flex-wrap: wrap; }
+.panel-h h3 { margin: 0; font-size: 13px; font-weight: 620; letter-spacing: -.005em; }
+.panel-h .sub { color: var(--text-3); font-size: 11.5px; }
+.panel-b { padding: 13px 16px 15px; }
+.cols { display: grid; gap: 14px; }
+.c-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.c-3-2 { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.c-2-1 { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.stack { display: grid; gap: 14px; align-content: start; }
+.muted { color: var(--text-2); }
+.faint { color: var(--text-3); }
+.small { font-size: 12px; }
+.ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* KPI strip */
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
+.kpi { background: var(--surface); padding: 14px 16px 13px; position: relative; min-width: 0; }
+.kpi .k { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--text-3); font-weight: 620; display: flex; align-items: center; gap: 6px; }
+.kpi .v { font-size: 24px; font-weight: 650; letter-spacing: -.03em; margin-top: 6px; font-variant-numeric: tabular-nums; line-height: 1.1; white-space: nowrap; }
+.kpi .v small { font-size: 12.5px; font-weight: 500; color: var(--text-3); letter-spacing: 0; margin-left: 5px; }
+.kpi .d { font-size: 11.5px; color: var(--text-3); margin-top: 7px; display: flex; align-items: center; gap: 8px; min-height: 17px; }
+.kpi .spark { position: absolute; right: 14px; top: 14px; width: 88px; height: 28px; }
+.delta-down { color: var(--red); }
+
+/* Pills, badges */
+.pill { display: inline-flex; align-items: center; gap: 5px; height: 21px; padding: 0 8px; border-radius: 20px; font-size: 11px; font-weight: 620; white-space: nowrap; background: var(--slate-soft); color: var(--text-2); }
+.pill .dot { width: 5.5px; height: 5.5px; border-radius: 50%; background: currentColor; }
+.pill svg.i { width: 11.5px; height: 11.5px; }
+.t-green { background: var(--green-soft); color: var(--green); }
+.t-amber { background: var(--amber-soft); color: var(--amber); }
+.t-red { background: var(--red-soft); color: var(--red); }
+.t-accent { background: var(--accent-soft); color: var(--accent-2); }
+.t-violet { background: var(--violet-soft); color: var(--violet); }
+.t-teal { background: var(--teal-soft); color: var(--teal); }
+.t-gold { background: var(--gold-soft); color: var(--gold); }
+.t-slate { background: var(--slate-soft); color: var(--text-2); }
+.badge { display: inline-flex; align-items: center; gap: 4px; height: 19px; padding: 0 6.5px; border-radius: 4px; font-size: 10px; font-weight: 680; letter-spacing: .06em; text-transform: uppercase; border: 1px solid currentColor; background: transparent; white-space: nowrap; }
+.badge.cl-public { color: var(--text-3); }
+.badge.cl-internal { color: var(--accent-2); }
+.badge.cl-confidential { color: var(--amber); }
+.badge.cl-restricted { color: var(--red); background: var(--red-soft); }
+.role { display: inline-flex; align-items: center; gap: 7px; font-weight: 560; white-space: nowrap; }
+.role .av { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 10px; font-weight: 700; flex: none; }
+.role-manager .av { background: var(--violet-soft); color: var(--violet); }
+.role-worker .av { background: var(--accent-soft); color: var(--accent-2); }
+.role-reviewer .av { background: var(--teal-soft); color: var(--teal); }
+.role-other .av { background: var(--slate-soft); color: var(--text-2); }
+
+/* Bars and meters */
+.meter { height: 5px; border-radius: 5px; background: var(--surface-3); overflow: hidden; }
+.meter > i { display: block; height: 100%; border-radius: 5px; background: var(--accent); transition: width .5s var(--ease); }
+.meter.warn > i { background: var(--amber); } .meter.bad > i { background: var(--red); }
+.pipeline { display: flex; height: 9px; border-radius: 9px; overflow: hidden; background: var(--surface-3); gap: 2px; }
+.pipeline > i { display: block; height: 100%; transition: flex-grow .5s var(--ease); min-width: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--text-2); }
+.legend b { font-weight: 620; color: var(--text); font-variant-numeric: tabular-nums; }
+.legend i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+
+/* Charts */
+.chart { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { fill: var(--text-3); font: 10.5px var(--mono); font-variant-numeric: tabular-nums; }
+.chart .grid { stroke: var(--line); stroke-width: 1; }
+.chart-empty { height: 196px; display: grid; place-items: center; color: var(--text-3); font-size: 12.5px; border: 1px dashed var(--line-2); border-radius: 8px; }
+
+/* Tables */
+table.t { width: 100%; border-collapse: separate; border-spacing: 0; }
+table.t th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .09em; color: var(--text-3); font-weight: 650; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; position: sticky; top: 0; background: var(--surface); z-index: 1; }
+table.t td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; font-size: 13px; }
+table.t tr:last-child td { border-bottom: 0; }
+table.t tbody tr { transition: background .1s; }
+table.t tbody tr.click { cursor: pointer; }
+table.t tbody tr.click:hover { background: var(--hover); }
+table.t td.r, table.t th.r { text-align: right; }
+.table-wrap { overflow: auto; border-radius: var(--radius); }
+
+/* Feed */
+.feed { display: grid; }
+.feed-item { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; gap: 9px; padding: 8px 2px; border-bottom: 1px solid var(--line); align-items: start; font-size: 13px; }
+.feed-item:last-child { border-bottom: 0; }
+.mk { width: 7.5px; height: 7.5px; border-radius: 50%; margin: 6px 0 0 4px; background: var(--text-3); display: block; }
+.feed-item .tx { color: var(--text-2); min-width: 0; overflow-wrap: anywhere; }
+.feed-item .tx b { color: var(--text); font-weight: 560; }
+.feed-item .tm { color: var(--text-3); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.mk.green { background: var(--green); } .mk.red { background: var(--red); } .mk.amber { background: var(--amber); }
+.mk.accent { background: var(--accent); } .mk.violet { background: var(--violet); } .mk.teal { background: var(--teal); } .mk.faint { background: var(--line-2); }
+@keyframes fadein { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+/* Board */
+.board { display: grid; grid-template-columns: repeat(5, minmax(212px, 1fr)); gap: 12px; align-items: start; overflow-x: auto; padding-bottom: 8px; }
+.col { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 9px; min-height: 140px; }
+.col-h { display: flex; align-items: center; gap: 8px; padding: 2px 4px 9px; }
+.col-h .t { font-weight: 620; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); }
+.col-h .n { font-size: 11px; color: var(--text-3); font-weight: 650; font-variant-numeric: tabular-nums; margin-left: auto; background: var(--surface-2); padding: 1px 6px; border-radius: 5px; }
+.col-h .bar { width: 3px; height: 13px; border-radius: 3px; }
+.cards { display: grid; gap: 8px; }
+.tcard {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 11px 9px; cursor: pointer;
+  transition: border-color .12s, transform .12s, box-shadow .12s; box-shadow: var(--shadow);
+}
+.tcard:hover { border-color: var(--line-2); transform: translateY(-1px); }
+.tcard .top { display: flex; gap: 8px; align-items: flex-start; }
+.kind { width: 22px; height: 22px; border-radius: 5px; display: grid; place-items: center; background: var(--surface-3); color: var(--text-2); flex: none; }
+.kind svg { width: 13px; height: 13px; }
+.tcard .ttl { font-weight: 560; line-height: 1.35; overflow-wrap: anywhere; font-size: 13px; }
+.tcard .meta { display: flex; align-items: center; gap: 5px; margin-top: 9px; flex-wrap: wrap; }
+.tcard .cost { margin-left: auto; font-size: 11.5px; color: var(--text-3); font-variant-numeric: tabular-nums; font-family: var(--mono); }
+.tcard .meter { margin-top: 8px; height: 3px; }
+.tcard .who { display: flex; align-items: center; gap: 7px; margin-top: 8px; font-size: 11.5px; color: var(--text-2); }
+.pulse { width: 6.5px; height: 6.5px; border-radius: 50%; background: var(--accent); animation: pulse 1.6s infinite; flex: none; display: inline-block; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+.rounds { display: inline-flex; gap: 3px; }
+.rounds i { width: 5.5px; height: 5.5px; border-radius: 50%; background: var(--line-2); }
+.rounds i.on { background: var(--amber); }
+.col .more { text-align: center; padding: 6px; }
+
+/* Tree table indent */
+.tree-indent { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.tree-branch { color: var(--text-3); font-family: var(--mono); font-size: 11px; user-select: none; }
+
+/* Inbox & Compliance */
+.inbox-item { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 14px; padding: 15px 16px; border-bottom: 1px solid var(--line); align-items: start; }
+.inbox-item:last-child { border-bottom: 0; }
+.ii-icon { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; }
+.ii-icon svg { width: 17px; height: 17px; }
+.ii-title { font-weight: 620; font-size: 13.5px; }
+.ii-sub { color: var(--text-2); margin-top: 3px; font-size: 12px; }
+.ii-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+pre.code { margin: 9px 0 0; padding: 10px 12px; border-radius: 7px; background: var(--surface-2); border: 1px solid var(--line); font: 11.5px/1.55 var(--mono); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow: auto; }
+.tag-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.rtag { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 6px; background: var(--red-soft); border: 1px solid color-mix(in srgb, var(--red) 35%, transparent); color: var(--red); font-size: 12px; font-weight: 600; }
+
+/* Channels / Messages */
+.msg-list { display: grid; gap: 0; }
+.msg-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding: 13px 16px; border-bottom: 1px solid var(--line); align-items: start; }
+.msg-row:last-child { border-bottom: 0; }
+.msg-av { width: 30px; height: 30px; border-radius: 7px; display: grid; place-items: center; font-weight: 700; font-size: 11px; flex: none; background: var(--surface-3); color: var(--text-2); }
+.msg-av.human { background: var(--gold-soft); color: var(--gold); }
+.msg-av.agent { background: var(--accent-soft); color: var(--accent-2); }
+.msg-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
+.msg-body { color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.composer { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--surface-2); border-radius: 0 0 var(--radius) var(--radius); }
+
+/* Project cards */
+.pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.pcard { padding: 17px; cursor: pointer; transition: border-color .15s, transform .15s; }
+.pcard:hover { border-color: var(--line-2); transform: translateY(-2px); }
+.pcard .h { display: flex; align-items: flex-start; gap: 12px; }
+.pcard .h .t { font-weight: 640; font-size: 15px; letter-spacing: -.01em; }
+.pcard .h .g { color: var(--text-3); font-size: 12.5px; margin-top: 3px; }
+.pcard .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 14px 0 12px; }
+.pcard .stats .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); }
+.pcard .stats .v { font-weight: 640; font-size: 15.5px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.ring { width: 46px; height: 46px; flex: none; margin-left: auto; }
+.ring text { font: 650 10.5px var(--mono); fill: var(--text); }
+
+/* Drawer */
+.scrim { position: fixed; inset: 0; background: rgba(3, 5, 9, .58); backdrop-filter: blur(2px); opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40; }
+.scrim.on { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; width: min(780px, 94vw); z-index: 50; background: var(--surface);
+  border-left: 1px solid var(--line-2); box-shadow: var(--shadow-lg); transform: translateX(102%); transition: transform .26s var(--ease);
+  display: flex; flex-direction: column;
+}
+.drawer.on { transform: none; }
+.drawer-h { padding: 17px 22px 15px; border-bottom: 1px solid var(--line); display: flex; gap: 13px; align-items: flex-start; }
+.drawer-h h2 { margin: 0; font-size: 17.5px; font-weight: 650; letter-spacing: -.02em; line-height: 1.3; }
+.drawer-b { padding: 18px 22px 40px; overflow: auto; flex: 1; }
+.drawer-f { padding: 12px 22px; border-top: 1px solid var(--line); display: flex; gap: 8px; justify-content: flex-end; background: var(--surface-2); }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin-bottom: 18px; }
+.facts > div { background: var(--surface-2); padding: 10px 12px; min-width: 0; }
+.facts .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); }
+.facts .v { font-weight: 620; margin-top: 3px; font-variant-numeric: tabular-nums; }
+.sec { margin-bottom: 20px; }
+.sec h4 { margin: 0 0 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--text-3); font-weight: 650; }
+.prose { white-space: pre-wrap; color: var(--text); line-height: 1.6; overflow-wrap: anywhere; }
+.timeline { position: relative; padding-left: 20px; }
+.timeline::before { content: ""; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 1px; background: var(--line-2); }
+.tl { position: relative; padding: 0 0 11px; }
+.tl .mk { position: absolute; left: -20px; top: 0; margin: 6px 0 0; width: 9px; height: 9px; border: 2px solid var(--surface); box-sizing: content-box; }
+.tl .tx { color: var(--text-2); overflow-wrap: anywhere; }
+.tl .tx b { color: var(--text); font-weight: 560; }
+.tl .tm { font-size: 11px; color: var(--text-3); font-family: var(--mono); }
+.sublist { display: grid; gap: 6px; }
+.subrow { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; background: var(--surface-2); min-width: 0; }
+.subrow:hover { border-color: var(--line-2); }
+
+/* Transcript / Replay */
+.turn { margin-bottom: 14px; }
+.turn .who { font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; color: var(--text-3); font-weight: 650; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+.bubble { padding: 10px 13px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; margin-bottom: 6px; }
+.bubble.brief { max-height: 220px; overflow: auto; font-size: 12px; color: var(--text-2); font-family: var(--mono); }
+details.fold { border: 1px solid var(--line); border-radius: 8px; background: var(--surface-2); margin-bottom: 8px; overflow: hidden; }
+details.fold > summary { padding: 8px 12px; cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text-2); list-style: none; display: flex; align-items: center; gap: 8px; }
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold[open] > summary { border-bottom: 1px solid var(--line); background: var(--surface-3); }
+details.fold > .fold-body { padding: 10px 12px; font: 12px/1.55 var(--mono); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; }
+.toolcall { border: 1px solid var(--line); border-radius: 9px; overflow: hidden; margin-top: 8px; }
+.toolcall .th { display: flex; align-items: center; gap: 8px; padding: 7px 12px; background: var(--surface-3); font: 600 11.5px var(--mono); }
+.toolcall pre { margin: 0; padding: 9px 12px; font: 11.5px/1.5 var(--mono); color: var(--text-2); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 240px; overflow: auto; background: var(--surface-2); }
+.toolcall.err .th { color: var(--red); }
+.toolcall.ok .th svg { color: var(--green); }
+
+/* Modal & Auth Gate */
+.modal-wrap { position: fixed; inset: 0; display: grid; place-items: center; z-index: 60; opacity: 0; pointer-events: none; transition: opacity .18s; background: rgba(3, 5, 9, .68); backdrop-filter: blur(4px); padding: 20px; }
+.modal-wrap.on { opacity: 1; pointer-events: auto; }
+.modal { width: min(560px, 100%); background: var(--surface); border-radius: 13px; box-shadow: var(--shadow-lg); transform: translateY(8px) scale(.98); transition: transform .22s var(--ease); max-height: 90vh; display: flex; flex-direction: column; }
+.modal-wrap.on .modal { transform: none; }
+.modal-h { padding: 19px 22px 6px; }
+.modal-h h3 { margin: 0; font-size: 16.5px; font-weight: 650; letter-spacing: -.015em; }
+.modal-h p { margin: 5px 0 0; color: var(--text-2); font-size: 13px; }
+.modal-b { padding: 15px 22px; display: grid; gap: 13px; overflow: auto; }
+.modal-f { padding: 13px 22px 17px; display: flex; gap: 8px; justify-content: flex-end; }
+
+/* Command palette */
+.modal.palette { width: min(620px, 100%); align-self: start; margin-top: 11vh; }
+.modal.palette > .input { height: 50px; border: 0; border-bottom: 1px solid var(--line); border-radius: 13px 13px 0 0; background: transparent; font-size: 14.5px; padding: 0 18px; box-shadow: none !important; }
+.pal-list { max-height: 380px; overflow: auto; padding: 6px; }
+.pal-item { display: flex; align-items: center; gap: 11px; padding: 8px 12px; border-radius: 7px; cursor: pointer; color: var(--text-2); min-width: 0; }
+.pal-item.on { background: var(--surface-3); color: var(--text); }
+.pal-item .grp { margin-left: auto; font-size: 11px; color: var(--text-3); white-space: nowrap; padding-left: 12px; font-family: var(--mono); }
+.pal-foot { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 11px; color: var(--text-3); display: flex; gap: 14px; }
+.pal-foot kbd { margin-left: 0; }
+
+/* Toasts */
+.toasts { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 8px; z-index: 80; }
+.toast { display: flex; align-items: center; gap: 10px; min-width: 260px; max-width: 420px; padding: 10px 14px; border-radius: 9px; background: var(--surface-3); border: 1px solid var(--line-2); box-shadow: var(--shadow-lg); animation: toastin .22s var(--ease); font-size: 13px; }
+.toast.out { animation: toastout .18s forwards; }
+@keyframes toastin { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes toastout { to { opacity: 0; transform: translateY(6px); } }
+
+/* Menus */
+.menu { position: fixed; z-index: 70; min-width: 260px; background: var(--surface); border: 1px solid var(--line-2); border-radius: 10px; box-shadow: var(--shadow-lg); padding: 6px; display: none; max-height: 70vh; overflow: auto; }
+.menu.on { display: block; animation: fadein .14s; }
+.menu-item { display: flex; align-items: center; gap: 10px; padding: 7.5px 10px; border-radius: 7px; cursor: pointer; color: var(--text-2); font-size: 13px; }
+.menu-item:hover { background: var(--hover); color: var(--text); }
+.menu-item.on { color: var(--text); }
+.menu-sep { height: 1px; background: var(--line); margin: 5px 0; }
+
+/* Empty states & banners */
+.empty { text-align: center; padding: 48px 24px; color: var(--text-2); }
+.empty .ic { width: 48px; height: 48px; margin: 0 auto 12px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); color: var(--text-3); }
+.empty .ic svg { width: 20px; height: 20px; }
+.empty h3 { margin: 0 0 5px; color: var(--text); font-size: 14.5px; font-weight: 620; }
+.hero { padding: 72px 24px; text-align: center; }
+.hero h1 { font-size: 30px; letter-spacing: -.03em; margin: 16px 0 8px; font-weight: 680; }
+.hero p { color: var(--text-2); max-width: 560px; margin: 0 auto 24px; font-size: 14.5px; }
+.skeleton { background: linear-gradient(90deg, var(--surface-2), var(--surface-3), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.4s infinite; border-radius: 8px; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+.banner { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 9px; margin-bottom: 16px; border: 1px solid; font-size: 12.5px; }
+.banner.amber { background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 32%, transparent); color: var(--amber); }
+.banner.red { background: var(--red-soft); border-color: color-mix(in srgb, var(--red) 32%, transparent); color: var(--red); }
+.banner .btn { margin-left: auto; }
+
+@media (max-width: 1280px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .c-3-2, .c-2-1 { grid-template-columns: minmax(0, 1fr); } .ticker { display: none; } }
+@media (max-width: 960px) {
+  .app { grid-template-columns: minmax(0, 1fr); }
+  .sidebar { position: sticky; top: 0; z-index: 30; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 14px 0; border-right: 0; border-bottom: 1px solid var(--line); }
+  .brand { padding: 0; } .brand-sub { display: none; }
+  .switcher { width: auto; flex: 1; min-width: 0; padding: 6px 8px; }
+  .switcher .avatar { width: 24px; height: 24px; font-size: 11px; }
+  .nav { order: 3; width: 100%; margin: 0; padding: 0 0 8px; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+  .nav::-webkit-scrollbar { display: none; }
+  .nav-label, .side-foot { display: none; }
+  .nav a { white-space: nowrap; padding: 6px 10px; flex: none; }
+  .nav a.active::before { display: none; }
+  .topbar { position: static; height: 52px; padding: 0 16px; }
+  .board { grid-template-columns: repeat(5, minmax(240px, 1fr)); }
+  .search-btn { width: auto; } .search-btn span, .search-btn kbd { display: none; }
+  .c-2 { grid-template-columns: minmax(0, 1fr); }
+  .content { padding: 18px 16px 48px; }
+  .facts { grid-template-columns: repeat(2, 1fr); }
+  .hide-sm { display: none !important; }
+  .inbox-item { grid-template-columns: 36px minmax(0, 1fr); }
+  .ii-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .composer { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="var(--surface-2)" stroke="var(--line-2)"/>
+        <rect x="6.5" y="7.5" width="19" height="3.2" rx="1.4" fill="var(--gold)"/>
+        <rect x="6.5" y="14.4" width="13.5" height="3.2" rx="1.4" fill="var(--accent)"/>
+        <rect x="6.5" y="21.3" width="17" height="3.2" rx="1.4" fill="var(--green)"/>
+      </svg>
+      <div><div class="brand-name">cadre</div><div class="brand-sub">Control Room</div></div>
+    </div>
+    <button class="switcher" id="switcher" aria-haspopup="menu">
+      <div class="avatar" id="swAvatar">·</div>
+      <div class="meta"><div class="t" id="swName">No project</div><div class="s" id="swSub">Select a project</div></div>
+      <svg class="i" viewBox="0 0 24 24"><path d="M8 9l4-4 4 4M16 15l-4 4-4-4"/></svg>
+    </button>
+    <nav class="nav" id="nav"></nav>
+    <div class="side-foot">
+      <button class="op-btn" id="opBtn" title="Set operator identity for audit attribution">
+        <span class="op-av" id="opAv">OP</span>
+        <span style="min-width:0;flex:1"><div class="ellipsis" style="color:var(--text);font-weight:580;font-size:12px" id="opName">operator</div><div style="font-size:10.5px;color:var(--text-3)">Audit identity</div></span>
+        <span id="authLockIcon" style="display:none;color:var(--gold)" title="API token active"></span>
+      </button>
+      <div class="row"><span class="live-dot" id="liveDot"></span><span id="liveText">Connecting…</span></div>
+      <div class="row" id="sysLine">—</div>
+    </div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div class="crumbs" id="crumbs"></div>
+      <div class="spacer"></div>
+      <div class="ticker" id="ticker" style="display:none"></div>
+      <button class="search-btn" id="searchBtn"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><span>Search…</span><kbd>⌘K</kbd></button>
+      <div id="topActions" style="display:flex;gap:7px;align-items:center"></div>
+      <button class="btn icon ghost" id="themeBtn" title="Toggle theme"></button>
+    </header>
+    <div class="content" id="view"></div>
+  </main>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-hidden="true"></aside>
+<div class="modal-wrap" id="modalWrap"><div class="modal" id="modal"></div></div>
+<div class="menu" id="menu"></div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+'use strict';
+/* ===================================================================
+   Utilities
+   =================================================================== */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('cadre.' + k); return v == null ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('cadre.' + k, v); } catch (e) {} },
+};
+const tokenStore = {
+  get() { try { return sessionStorage.getItem('cadre.token') || localStorage.getItem('cadre.token') || ''; } catch (e) { return ''; } },
+  set(v, persist = false) {
+    try {
+      sessionStorage.setItem('cadre.token', v);
+      if (persist) localStorage.setItem('cadre.token', v); else localStorage.removeItem('cadre.token');
+    } catch (e) {}
+  },
+  clear() { try { sessionStorage.removeItem('cadre.token'); localStorage.removeItem('cadre.token'); } catch (e) {} },
+};
+
+const fmt = {
+  usd(m, dp) {
+    if (m == null || isNaN(m)) return '—';
+    const v = m / 1e6;
+    if (dp == null) dp = Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 1 ? 2 : Math.abs(v) >= 0.01 ? 3 : v === 0 ? 2 : 4;
+    return '$' + v.toLocaleString('en-US', { minimumFractionDigits: dp, maximumFractionDigits: dp });
+  },
+  num(n) {
+    if (n == null) return '—';
+    if (Math.abs(n) >= 1e9) return (n / 1e9).toFixed(1) + 'B';
+    if (Math.abs(n) >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+    if (Math.abs(n) >= 1e4) return (n / 1e3).toFixed(1) + 'k';
+    return Math.round(n).toLocaleString('en-US');
+  },
+  pct(x, dp = 0) { return x == null || isNaN(x) ? '—' : (x * 100).toFixed(dp) + '%'; },
+  ago(ts) {
+    if (!ts) return '—';
+    const s = Math.max(0, (Date.now() - new Date(ts).getTime()) / 1000);
+    if (s < 5) return 'just now';
+    if (s < 60) return Math.floor(s) + 's ago';
+    if (s < 3600) return Math.floor(s / 60) + 'm ago';
+    if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+    return Math.floor(s / 86400) + 'd ago';
+  },
+  until(ts) {
+    const s = (new Date(ts).getTime() - Date.now()) / 1000;
+    if (s <= 0) return 'expired';
+    if (s < 3600) return Math.ceil(s / 60) + 'm left';
+    if (s < 86400) return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm left';
+    return Math.floor(s / 86400) + 'd left';
+  },
+  time(ts) { return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }); },
+  datetime(ts) { return new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' }); },
+  dur(s) {
+    if (s == null || !isFinite(s)) return '—';
+    if (s < 60) return Math.round(s) + 's';
+    if (s < 3600) return Math.round(s / 60) + 'm';
+    if (s < 86400) return (s / 3600).toFixed(1) + 'h';
+    return (s / 86400).toFixed(1) + 'd';
+  },
+  title(s) { return String(s || '').replace(/_/g, ' ').replace(/^\w/, c => c.toUpperCase()); },
+};
+
+/* ===================================================================
+   Icons
+   =================================================================== */
+const P = {
+  portfolio: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2M3 12h18"/>',
+  overview: '<path d="M3 13h4l3-8 4 14 3-6h4"/>',
+  board: '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="10" rx="1.5"/><rect x="17" y="4" width="4" height="13" rx="1.5"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/>',
+  inbox: '<path d="M3 13l3-8h12l3 8v5a2 2 0 01-2 2H5a2 2 0 01-2-2z"/><path d="M3 13h5l1 3h6l1-3h5"/>',
+  agents: '<rect x="5" y="7" width="14" height="12" rx="3"/><path d="M12 3v4M9 12h.01M15 12h.01M9 16h6"/>',
+  audit: '<path d="M9 4h10v16H5V8z"/><path d="M9 4v4H5M9 12h6M9 16h6"/>',
+  memory: '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3z"/><path d="M5 17a3 3 0 013-3h11"/>',
+  spend: '<circle cx="12" cy="12" r="8.5"/><path d="M14.5 9.2c-.6-.8-1.5-1.2-2.6-1.2-1.6 0-2.7.9-2.7 2s.9 1.7 2.8 2.1c1.9.4 2.9 1.1 2.9 2.2S13.7 16 12 16c-1.3 0-2.3-.5-2.9-1.3M12 6.5V8M12 16v1.5"/>',
+  compliance: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  channels: '<path d="M4 5h16a1 1 0 011 1v10a1 1 0 01-1 1H8l-4 3V6a1 1 0 011-1z"/>',
+  send: '<path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/>',
+  sliders: '<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="var(--surface)"/><circle cx="15" cy="12" r="2" fill="var(--surface)"/><circle cx="11" cy="18" r="2" fill="var(--surface)"/>',
+  edit: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  pause: '<rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/>',
+  play: '<path d="M7 5l12 7-12 7z"/>',
+  power: '<path d="M12 3v9M6.3 6.3a8 8 0 1011.4 0"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M20 14.5A8 8 0 019.5 4a8 8 0 1010.5 10.5z"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  alert: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+  scale: '<path d="M12 4v16M6 20h12M5 8h14M5 8l-3 6a3 3 0 006 0zM19 8l-3 6a3 3 0 006 0z"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  goal: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>',
+  workstream: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  code: '<path d="M9 8l-4 4 4 4M15 8l4 4-4 4"/>',
+  analysis: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  document: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  action: '<path d="M13 3L5 14h6l-1 7 8-11h-6z"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',
+  refresh: '<path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
+  chev: '<path d="M9 6l6 6-6 6"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>',
+};
+const ic = (name, cls = '') => `<svg class="i ${cls}" viewBox="0 0 24 24">${P[name] || ''}</svg>`;
+
+/* ===================================================================
+   Domain vocabulary
+   =================================================================== */
+const STATE = {
+  created:           { label: 'Queued',            tone: 'slate',  group: 'queued' },
+  ready:             { label: 'Ready',             tone: 'slate',  group: 'queued' },
+  working:           { label: 'Working',           tone: 'accent', group: 'active' },
+  blocked:           { label: 'Blocked',           tone: 'slate',  group: 'active' },
+  in_review:         { label: 'In review',         tone: 'violet', group: 'review' },
+  changes_needed:    { label: 'Changes needed',    tone: 'amber',  group: 'review' },
+  merge_queue:       { label: 'Merge queue',       tone: 'teal',   group: 'review' },
+  awaiting_approval: { label: 'Awaiting approval', tone: 'amber',  group: 'human' },
+  awaiting_human:    { label: 'Awaiting decision', tone: 'amber',  group: 'human' },
+  escalated:         { label: 'Escalated',         tone: 'red',    group: 'human' },
+  done:              { label: 'Done',              tone: 'green',  group: 'done' },
+  cancelled:         { label: 'Cancelled',         tone: 'slate',  group: 'done' },
+};
+const GROUPS = [
+  { key: 'queued', label: 'Queued',         color: 'var(--slate)' },
+  { key: 'active', label: 'In progress',    color: 'var(--accent)' },
+  { key: 'review', label: 'Verification',   color: 'var(--violet)' },
+  { key: 'human',  label: 'Needs a person', color: 'var(--amber)' },
+  { key: 'done',   label: 'Done',           color: 'var(--green)' },
+];
+const statePill = s => { const d = STATE[s] || { label: s, tone: 'slate' }; return `<span class="pill t-${d.tone}"><span class="dot"></span>${esc(d.label)}</span>`; };
+const classBadge = c => `<span class="badge cl-${esc(c)}">${esc(c)}</span>`;
+const kindIcon = k => ic(P[k] ? k : 'document');
+const roleTag = (role, label) => {
+  const r = ['manager', 'worker', 'reviewer'].includes(role) ? role : 'other';
+  return `<span class="role role-${r}"><span class="av">${esc((role || '?')[0].toUpperCase())}</span>${label === '' ? '' : esc(label ?? fmt.title(role))}</span>`;
+};
+function reasonText(r) {
+  if (!r) return '';
+  const m = String(r).match(/^(\w+)(?:\((.*)\))?$/s);
+  if (!m) return r;
+  const arg = (m[2] || '').replace(/^"|"$/g, '').replace(/\\"/g, '"');
+  switch (m[1]) {
+    case 'Finished': return 'Finished · ' + arg.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();
+    case 'Released': return 'Handed back · ' + arg;
+    case 'Stopped': return 'Stopped by operator';
+    case 'LostLease': return 'Lease expired';
+    case 'Looped': return 'Stopped — repeated tool call';
+    case 'Budget': return 'Budget exhausted · ' + arg;
+    case 'Refused': return 'Model declined task';
+    case 'Failed': return 'Failed · ' + arg;
+    default: return r;
+  }
+}
+function actorText(actor) {
+  if (!actor) return '';
+  if (actor.startsWith('agent:')) { const id = actor.slice(6); const a = S.agents.find(x => x.id === id); return `${fmt.title(a ? a.role : 'agent')} ${id.slice(0, 4)}`; }
+  if (actor.startsWith('human:')) return actor.slice(6) + ' (operator)';
+  return fmt.title(actor);
+}
+const TOOL_LABEL = { post_external_message: 'Send external message', fetch_url: 'Fetch web page' };
+const statusPill = s => s === 'active' ? '<span class="pill t-green"><span class="dot"></span>Active</span>'
+  : s === 'paused' ? '<span class="pill t-amber"><span class="dot"></span>Paused</span>'
+  : '<span class="pill t-red"><span class="dot"></span>Killed</span>';
+
+/* ===================================================================
+   State and API
+   =================================================================== */
+const S = {
+  pid: store.get('project', null),
+  view: 'overview',
+  authRequired: false, authenticated: true,
+  status: null, projects: [], project: null, metrics: null, tasks: [], agents: [],
+  approvals: [], samples: [], events: [], series: null, memory: [], messages: [],
+  outbox: [], spawns: [], overview: [],
+  online: true, theme: store.get('theme', null),
+  boardQuery: '', boardKind: 'all', boardClass: 'all', boardMode: store.get('boardMode', 'kanban'),
+  agentRole: 'all', agentStatus: 'all',
+  channelFilter: 'all',
+  auditQuery: '', auditKind: 'all', auditClass: 'all', feedCalls: false,
+  drawer: null, me: store.get('me', 'operator'),
+  openEvents: new Set(),
+};
+const byId = () => ({
+  tasks: Object.fromEntries(S.tasks.map(t => [t.id, t])),
+  agents: Object.fromEntries(S.agents.map(a => [a.id, a])),
+});
+
+async function api(path, opts = {}) {
+  const headers = { 'content-type': 'application/json', 'x-cadre-user': S.me, ...(opts.headers || {}) };
+  const tok = tokenStore.get();
+  if (tok) headers['authorization'] = 'Bearer ' + tok;
+  const res = await fetch('/api' + path, { ...opts, headers });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401) {
+    S.authRequired = true;
+    S.authenticated = false;
+    openAuthModal(body.error || 'Authentication required');
+    throw new Error(body.error || 'Unauthorized');
+  }
+  if (!res.ok) throw new Error(body.error || res.statusText);
+  return body;
+}
+const post = (path, body) => api(path, { method: 'POST', body: JSON.stringify(body || {}) });
+
+/* ===================================================================
+   Chrome
+   =================================================================== */
+const VIEWS = {
+  portfolio:  { label: 'Portfolio',  icon: 'portfolio',  section: 'Firm',       needsProject: false },
+  overview:   { label: 'Overview',   icon: 'overview',   section: 'Desk' },
+  board:      { label: 'Board',      icon: 'board',      section: 'Desk' },
+  inbox:      { label: 'Inbox',      icon: 'inbox',      section: 'Desk' },
+  channels:   { label: 'Channels',   icon: 'channels',   section: 'Desk' },
+  agents:     { label: 'Agents',     icon: 'agents',     section: 'Operations' },
+  spend:      { label: 'Spend',      icon: 'spend',      section: 'Operations' },
+  compliance: { label: 'Compliance', icon: 'compliance', section: 'Governance' },
+  audit:      { label: 'Audit log',  icon: 'audit',      section: 'Governance' },
+  memory:     { label: 'Memory',     icon: 'memory',     section: 'Governance' },
+};
+
+function inboxItems() {
+  const t = S.tasks;
+  return {
+    approvals: S.approvals.filter(a => a.project_id === S.pid),
+    decisions: t.filter(x => x.state === 'awaiting_human'),
+    escalations: t.filter(x => x.state === 'escalated' && !x.owner_agent),
+    samples: S.samples.filter(s => s.project_id === S.pid),
+  };
+}
+const inboxCount = () => { const i = inboxItems(); return i.approvals.length + i.decisions.length + i.escalations.length + i.samples.length; };
+
+function renderNav() {
+  const restrictedBlocks = S.events.filter(e => e.kind === 'restricted_blocked').length;
+  const counts = {
+    board: S.tasks.filter(t => !['done', 'cancelled'].includes(t.state)).length,
+    agents: S.agents.filter(a => a.status === 'running').length,
+    inbox: inboxCount(),
+    channels: S.messages.length,
+    compliance: restrictedBlocks + S.agents.filter(a => a.tainted).length,
+    portfolio: S.projects.length,
+  };
+  let html = '', section = '';
+  for (const [key, v] of Object.entries(VIEWS)) {
+    if (v.section !== section) { section = v.section; html += `<div class="nav-label">${section}</div>`; }
+    const c = counts[key];
+    const badgeCls = key === 'inbox' ? 'hot' : (key === 'compliance' && restrictedBlocks > 0 ? 'red' : '');
+    const cnt = c ? `<span class="count ${badgeCls}">${c}</span>` : '';
+    html += `<a href="#/${key}" class="${S.view === key ? 'active' : ''}">${ic(v.icon)}${v.label}${cnt}</a>`;
+  }
+  $('#nav').innerHTML = html;
+}
+
+function renderSwitcher() {
+  const p = S.project;
+  $('#swAvatar').textContent = p ? (p.name.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).map(w => w[0]).join('').slice(0, 2).toUpperCase() || 'P') : '·';
+  $('#swName').textContent = p ? p.name : 'No project selected';
+  $('#swSub').textContent = p ? `${fmt.title(p.status)} · ${fmt.usd(p.spent_micros)} / ${fmt.usd(p.budget_micros, 0)}` : `${S.projects.length} projects`;
+}
+
+function renderChrome() {
+  const v = VIEWS[S.view];
+  const p = S.project;
+  $('#crumbs').innerHTML = (v.needsProject === false || !p)
+    ? `<span class="c2">${v.label}</span>`
+    : `<span class="c1 hide-sm">${esc(p.name)}</span><span class="sep hide-sm">/</span><span class="c2">${v.label}</span>`;
+
+  const tk = $('#ticker');
+  if (p && S.metrics && v.needsProject !== false) {
+    const running = S.agents.filter(a => a.status === 'running').length;
+    const usedPct = fmt.pct(S.metrics.spent_micros / (S.metrics.budget_micros || 1));
+    tk.style.display = '';
+    tk.innerHTML = `<span>Swarm <b>${running}/${p.max_agents}</b></span><span class="div"></span><span>Budget <b>${usedPct}</b></span><span class="div"></span><span>Accepted <b>${fmt.num(S.metrics.accepted)}</b></span>`;
+  } else {
+    tk.style.display = 'none';
+  }
+
+  let actions = '';
+  if (p && v.needsProject !== false) {
+    actions += `<button class="btn sm ghost" data-act="editLimits" title="Adjust budget & concurrency cap">${ic('sliders')}<span class="hide-sm">Limits</span></button>`;
+    actions += p.status === 'active'
+      ? `<button class="btn sm" data-act="pause">${ic('pause')}<span class="hide-sm">Pause</span></button>`
+      : `<button class="btn sm" data-act="resume">${ic('play')}<span class="hide-sm">Resume</span></button>`;
+    actions += `<button class="btn sm danger" data-act="kill" ${p.status === 'killed' ? 'disabled' : ''}>${ic('power')}<span class="hide-sm">Kill</span></button>`;
+    actions += `<button class="btn sm primary" data-act="newTask">${ic('plus')}New task</button>`;
+  } else {
+    actions += `<button class="btn sm primary" data-act="newProject">${ic('plus')}New project</button>`;
+  }
+  $('#topActions').innerHTML = actions;
+  $('#themeBtn').innerHTML = ic(document.documentElement.dataset.theme === 'light' ? 'moon' : 'sun');
+  $('#opName').textContent = S.me;
+  $('#opAv').textContent = S.me.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'OP';
+  const lockEl = $('#authLockIcon');
+  if (S.authRequired) { lockEl.style.display = ''; lockEl.innerHTML = ic('lock'); } else { lockEl.style.display = 'none'; }
+
+  renderNav();
+  renderSwitcher();
+  const st = S.status;
+  $('#liveDot').className = 'live-dot' + (S.online ? '' : ' off');
+  $('#liveText').textContent = S.online ? `Live · ${st ? st.running_agents : 0} running` : 'Disconnected — retrying';
+  if (st) {
+    const sim = st.models.includes('mock');
+    $('#sysLine').innerHTML = `<span class="pill ${sim ? 't-amber' : 't-green'}" title="Model provider">${sim ? 'Mock model' : esc(st.models.join(', '))}</span><span class="pill t-slate" title="Sandbox">${ic('lock')}${esc(st.sandbox)}</span><span class="faint mono">v${esc(st.version || '')}</span>`;
+  }
+}
+
+/* ===================================================================
+   Charts
+   =================================================================== */
+let gid = 0;
+function sparkline(vals, color = 'var(--accent)') {
+  if (!vals || vals.length < 2) return '';
+  const w = 88, h = 28, max = Math.max(...vals), min = Math.min(...vals), span = max - min || 1;
+  const pts = vals.map((v, i) => [i / (vals.length - 1) * w, h - 3 - (v - min) / span * (h - 6)]);
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join('');
+  const id = 'sg' + (++gid);
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs><path d="${d}L${w} ${h}L0 ${h}Z" fill="url(#${id})"/><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function niceMax(v) {
+  if (v <= 0) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  const n = v / p;
+  return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 2.5 ? 2.5 : n <= 5 ? 5 : 10) * p;
+}
+const CHARTS = [];
+function chartHost(draw, height) {
+  CHARTS.push(draw);
+  return `<div class="chart-host" data-ch="${CHARTS.length - 1}" style="min-height:${height}px"></div>`;
+}
+function paintCharts() {
+  for (const h of $$('.chart-host')) {
+    const draw = CHARTS[+h.dataset.ch];
+    if (draw) h.innerHTML = draw(Math.max(300, Math.floor(h.clientWidth)));
+  }
+}
+const moneyTick = (v, max) => fmt.usd(v, max >= 5e6 ? 0 : 2);
+function areaChart(points, opts) {
+  if (!points || points.length < 2) return `<div class="chart-empty">Awaiting telemetry points to chart</div>`;
+  return chartHost(W => drawArea(points, W, opts), opts.height || 210);
+}
+function drawArea(points, W, { valueOf, fmtY, fmtLast, color = 'var(--accent)', height = 210, cumulative = false, budget = null }) {
+  const H = height, L = 60, Rp = 14, T = 16, B = 24;
+  let acc = 0;
+  const ys = points.map(p => { const v = valueOf(p); acc += v; return cumulative ? acc : v; });
+  const ts = points.map(p => new Date(p.t).getTime());
+  const t0 = ts[0], t1 = ts[ts.length - 1];
+  const peak = Math.max(...ys);
+  const showBudget = budget && budget <= peak * 3;
+  const ymax = niceMax(Math.max(peak, showBudget ? budget : 0) * 1.08);
+  const x = t => L + (t - t0) / ((t1 - t0) || 1) * (W - L - Rp);
+  const y = v => T + (1 - v / ymax) * (H - T - B);
+  const line = ys.map((v, i) => (i ? 'L' : 'M') + x(ts[i]).toFixed(1) + ' ' + y(v).toFixed(1)).join('');
+  const id = 'ag' + (++gid);
+  let grid = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = ymax * i / 4, yy = y(v);
+    grid += `<line class="grid" x1="${L}" x2="${W - Rp}" y1="${yy}" y2="${yy}"/><text x="${L - 10}" y="${yy + 3.5}" text-anchor="end">${fmtY(v, ymax)}</text>`;
+  }
+  const xl = [0, .5, 1].map(f => { const t = t0 + f * (t1 - t0); return `<text x="${x(t)}" y="${H - 5}" text-anchor="${f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}">${fmt.time(t)}</text>`; }).join('');
+  const budgetLine = showBudget ? `<line x1="${L}" x2="${W - Rp}" y1="${y(budget)}" y2="${y(budget)}" stroke="var(--red)" stroke-dasharray="4 4" stroke-width="1"/><text x="${W - Rp}" y="${y(budget) - 6}" text-anchor="end" style="fill:var(--red)">Budget cap ${fmt.usd(budget, 0)}</text>` : '';
+  const last = ys[ys.length - 1];
+  return `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".28"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+    ${grid}${budgetLine}
+    <path d="${line}L${x(t1)} ${y(0)}L${x(t0)} ${y(0)}Z" fill="url(#${id})"/>
+    <path d="${line}" fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="${x(t1)}" cy="${y(last)}" r="3.8" fill="${color}" stroke="var(--surface)" stroke-width="2"/>
+    <text x="${x(t1) - 8}" y="${y(last) - 10}" text-anchor="end" style="fill:var(--text);font-weight:650">${(fmtLast || fmtY)(last)}</text>
+    ${xl}</svg>`;
+}
+function barChart(points, opts) {
+  if (!points || points.length < 2) return `<div class="chart-empty">Awaiting telemetry points to chart</div>`;
+  return chartHost(W => drawBars(points, W, opts), opts.height || 210);
+}
+function drawBars(points, W, { valueOf, overlayOf, fmtY, color = 'var(--violet)', overlayColor = 'var(--green)', height = 210 }) {
+  const H = height, L = 46, Rp = 14, T = 16, B = 24;
+  const vs = points.map(valueOf), os = overlayOf ? points.map(overlayOf) : [];
+  const ymax = niceMax(Math.max(...vs, 1) * 1.1);
+  const omax = niceMax(Math.max(...os, 1) * 1.15);
+  const n = points.length, slot = (W - L - Rp) / n, bw = Math.max(2, slot * .62);
+  const y = v => T + (1 - v / ymax) * (H - T - B);
+  let grid = '';
+  for (let i = 0; i <= 4; i++) { const v = ymax * i / 4, yy = y(v); grid += `<line class="grid" x1="${L}" x2="${W - Rp}" y1="${yy}" y2="${yy}"/><text x="${L - 10}" y="${yy + 3.5}" text-anchor="end">${fmtY(v)}</text>`; }
+  const bars = vs.map((v, i) => `<rect x="${(L + i * slot + (slot - bw) / 2).toFixed(1)}" y="${y(v).toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0, H - B - y(v)).toFixed(1)}" rx="${Math.min(3, bw / 3).toFixed(1)}" fill="${color}" fill-opacity=".75"><title>${fmt.time(points[i].t)} · ${v} model calls</title></rect>`).join('');
+  let overlay = '';
+  if (overlayOf) {
+    const oy = v => T + (1 - v / omax) * (H - T - B);
+    overlay = os.map((v, i) => v > 0 ? `<circle cx="${(L + i * slot + slot / 2).toFixed(1)}" cy="${oy(v).toFixed(1)}" r="3.6" fill="${overlayColor}" stroke="var(--surface)" stroke-width="1.5"><title>${v} tasks done</title></circle>` : '').join('');
+  }
+  const xl = [0, Math.floor(n / 2), n - 1].map((i, k) => `<text x="${(L + i * slot + slot / 2).toFixed(1)}" y="${H - 5}" text-anchor="${k === 0 ? 'start' : k === 2 ? 'end' : 'middle'}">${fmt.time(points[i].t)}</text>`).join('');
+  return `<svg class="chart" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${grid}${bars}${overlay}${xl}</svg>`;
+}
+function ring(frac, size = 46, color = 'var(--accent)') {
+  const r = size / 2 - 4, c = 2 * Math.PI * r, f = clamp(frac || 0, 0, 1);
+  const tone = f >= 1 ? 'var(--red)' : f >= .8 ? 'var(--amber)' : color;
+  return `<svg class="ring" viewBox="0 0 ${size} ${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="var(--surface-3)" stroke-width="4"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${tone}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(c * f).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 ${size / 2} ${size / 2})"/><text x="50%" y="54%" text-anchor="middle" dominant-baseline="middle">${Math.round(f * 100)}%</text></svg>`;
+}
+function groupCounts(tasks) {
+  const c = { queued: 0, active: 0, review: 0, human: 0, done: 0 };
+  for (const t of tasks) { const g = (STATE[t.state] || {}).group; if (g) c[g]++; }
+  return c;
+}
+function pipeline(tasks, legend = true) {
+  const c = groupCounts(tasks);
+  const bar = GROUPS.map(g => c[g.key] ? `<i style="flex-grow:${c[g.key]};background:${g.color}" title="${g.label}: ${c[g.key]}"></i>` : '').join('');
+  const leg = legend ? `<div class="legend">${GROUPS.map(g => `<span><i style="background:${g.color}"></i>${g.label} <b>${c[g.key]}</b></span>`).join('')}</div>` : '';
+  return `<div class="pipeline">${bar}</div>${leg}`;
+}
+
+/* ===================================================================
+   Event descriptions
+   =================================================================== */
+function agentLabel(id, maps) {
+  if (!id) return 'An agent';
+  const a = maps.agents[id];
+  return `<a href="#" data-agent="${esc(id)}"><b>${esc(fmt.title(a ? a.role : 'agent'))} ${esc(id.slice(0, 4))}</b></a>`;
+}
+function taskLabel(id, maps) {
+  if (!id) return 'a task';
+  const t = maps.tasks[id];
+  const title = t ? t.title : id.slice(0, 8);
+  return `<a href="#" data-task="${esc(id)}"><b>${esc(title.length > 64 ? title.slice(0, 62) + '…' : title)}</b></a>`;
+}
+function describe(e, maps) {
+  const p = e.payload || {}, t = taskLabel(e.task_id, maps), a = agentLabel(e.agent_id, maps);
+  const who = esc((e.actor || '').replace(/^human:/, ''));
+  switch (e.kind) {
+    case 'project_created': return [`Project created by <b>${who}</b>`, 'accent'];
+    case 'task_created': return [`${t} created${(e.actor || '').startsWith('agent:') ? ' by ' + agentLabel(e.actor.slice(6), maps) : ''}`, 'faint'];
+    case 'task_ready': return [`${t} is ready to claim`, 'faint'];
+    case 'task_claimed': return [`${a} claimed ${t}`, 'accent'];
+    case 'agent_started': return [`${esc(fmt.title(p.role))} started on ${t} <span class="faint mono">· ${esc(p.model || '')}</span>`, 'accent'];
+    case 'progress': return [`${a}: ${esc(p.note || '')}`, 'faint'];
+    case 'submitted_for_review': return [`${t} submitted for independent review`, 'violet'];
+    case 'checks_ran': return [`Automated checks ${p.passed ? 'passed' : 'failed'} on ${t}`, p.passed ? 'green' : 'red'];
+    case 'reviewed': return [`${t} ${p.approve ? 'approved' : 'sent back'} by ${a}${p.notes ? ` — <span class="faint">${esc(p.notes)}</span>` : ''}`, p.approve ? 'green' : 'amber'];
+    case 'task_done': return [`${t} accepted &amp; closed`, 'green'];
+    case 'merge_result': return [p.merged ? `${t} fast-forwarded to base branch` : `Merge failed for ${t}`, p.merged ? 'green' : 'red'];
+    case 'blocked': return [`${t} waiting on ${(p.on || []).length} dependency(ies)`, 'faint'];
+    case 'escalated': return [`${t} escalated — ${esc(p.reason || '')}`, 'red'];
+    case 'escalation_resolved': return [`Escalation on ${t} resolved: ${p.retry ? 'retry' : 'cancelled'}`, 'amber'];
+    case 'approval_requested': return [`Approval requested for <span class="mono">${esc(p.tool)}</span> on ${t}`, 'amber'];
+    case 'approval_decided': return [`<b>${who}</b> ${p.approve ? 'approved' : 'rejected'} <span class="mono">${esc(p.tool)}</span>`, p.approve ? 'green' : 'red'];
+    case 'approval_expired': return [`Approval for <span class="mono">${esc(p.tool)}</span> expired (escalated)`, 'red'];
+    case 'human_decision': return [`<b>${who}</b> ${p.approve ? 'approved' : 'sent back'} ${t}`, p.approve ? 'green' : 'amber'];
+    case 'label_raised': return [`${a} data label raised to <b>${esc(p.to)}</b>`, 'amber'];
+    case 'agent_tainted': return [`${a} tainted by untrusted content — external egress locked`, 'amber'];
+    case 'memory_written': return [`Memory recorded: <b>${esc(p.title)}</b>`, 'teal'];
+    case 'message': return [`<span class="faint mono">#${esc(p.channel)}</span> ${esc(p.body)}`, 'faint'];
+    case 'restricted_blocked': return [`<b>Compliance block:</b> restricted entity <span class="mono">${esc(p.name || '')}</span> on <span class="mono">${esc(p.tool || '')}</span>`, 'red'];
+    case 'restricted_list_updated': return [`<b>${who}</b> updated restricted list (${(p.restricted_names || []).length} entries)`, 'amber'];
+    case 'project_limits_updated': return [`<b>${who}</b> updated limits: budget ${fmt.usd(p.budget_micros, 0)}, max ${esc(p.max_agents)} agents`, 'teal'];
+    case 'lease_expired': return [`Lease expired on ${t} — returned to board`, 'amber'];
+    case 'task_released': return [`${t} returned to board <span class="faint">(${esc(p.reason)})</span>`, 'faint'];
+    case 'agent_status': return [`${a} ${esc(p.status)}`, p.status === 'failed' ? 'red' : 'faint'];
+    case 'model_call': return [`${a} model call <span class="faint mono">· ${esc(p.model || '')} · ${fmt.num((p.usage || {}).output_tokens)} out · ${fmt.usd(p.cost_micros)}</span>`, 'faint'];
+    case 'tool_call': return [`${a} → <span class="mono">${esc(p.tool)}</span>${p.is_error ? ' <span class="pill t-red">error</span>' : ''}${p.decision && p.decision !== 'allowed' ? ` <span class="pill t-amber">${esc(String(p.decision).replace(/_/g, ' '))}</span>` : ''}`, p.is_error ? 'red' : 'faint'];
+    case 'project_status': return [`Project set to <b>${esc(p.status)}</b> by <b>${who}</b>`, p.status === 'active' ? 'green' : 'red'];
+    case 'spec_updated': return [`Project spec updated to <b>v${esc(p.version)}</b> by <b>${who}</b>`, 'teal'];
+    case 'spawn_requested': return [`${a} requested +${esc(p.count)} ${esc(p.role)} agents`, 'violet'];
+    case 'spawn_decided': return [`Spawn request ${p.approve ? 'approved' : 'rejected'}`, p.approve ? 'green' : 'red'];
+    case 'sample_decided': return [`<b>${who}</b> ${p.agree ? 'confirmed' : 'disputed'} spot check on ${t}`, p.agree ? 'green' : 'red'];
+    case 'task_cancelled': return [`${t} cancelled`, 'faint'];
+    case 'dependency_cancelled': return [`${t} escalated — dependency cancelled`, 'red'];
+    default: return [esc(fmt.title(e.kind)), 'faint'];
+  }
+}
+function feedHtml(events, { calls = false, limit = 60 } = {}) {
+  const maps = byId();
+  const list = events.filter(e => calls || !['model_call', 'tool_call', 'task_ready', 'agent_status', 'task_claimed'].includes(e.kind)).slice(0, limit);
+  if (!list.length) return emptyState('overview', 'No activity yet', 'Events stream here as soon as agents claim tasks.');
+  return `<div class="feed">${list.map(e => { const [tx, tone] = describe(e, maps); return `<div class="feed-item"><span class="mk ${tone}"></span><div class="tx">${tx}</div><div class="tm" title="${esc(fmt.datetime(e.created_at))}">${fmt.ago(e.created_at)}</div></div>`; }).join('')}</div>`;
+}
+const emptyState = (icon, title, sub, action = '') => `<div class="empty"><div class="ic">${ic(icon)}</div><h3>${esc(title)}</h3><div class="small">${esc(sub)}</div>${action ? `<div style="margin-top:14px">${action}</div>` : ''}</div>`;
+
+/* ===================================================================
+   Views
+   =================================================================== */
+function kpi(label, value, detail = '', spark = '', title = '') {
+  return `<div class="kpi" title="${esc(title)}"><div class="k">${label}</div><div class="v">${value}</div><div class="d">${detail}</div>${spark}</div>`;
+}
+function burn(series, metrics) {
+  const pts = (series && series.points) || [];
+  if (pts.length < 2 || !metrics) return null;
+  const span = (new Date(pts[pts.length - 1].t) - new Date(pts[0].t)) / 1000 + series.bucket_secs;
+  const total = pts.reduce((s, p) => s + p.cost_micros, 0);
+  if (!total || span < 600) return null;
+  const perHour = total / span * 3600;
+  const remaining = metrics.budget_micros - metrics.spent_micros;
+  return { perHour, secsLeft: perHour > 0 ? Math.max(0, remaining) / perHour * 3600 : null };
+}
+
+const R = {};
+
+R.overview = () => {
+  const m = S.metrics, p = S.project;
+  if (!m || !p) return skeleton();
+  const pts = (S.series && S.series.points) || [];
+  const cum = []; let acc = 0; for (const x of pts) { acc += x.cost_micros; cum.push(acc); }
+  const doneCum = []; let dacc = 0; for (const x of pts) { dacc += x.tasks_done; doneCum.push(dacc); }
+  const used = m.spent_micros / (m.budget_micros || 1);
+  const running = S.agents.filter(a => a.status === 'running');
+  const b = burn(S.series, m);
+  const conf = m.confirmed_acceptance_rate;
+  const inbox = inboxCount();
+  const restrictedBlocks = S.events.filter(e => e.kind === 'restricted_blocked').length;
+  const totalTasks = Object.values(m.tasks_by_state).reduce((a, c) => a + c, 0);
+  const banner = p.status !== 'active'
+    ? `<div class="banner ${p.status === 'killed' ? 'red' : 'amber'}">${ic(p.status === 'killed' ? 'power' : 'pause')}<div><b>${p.status === 'killed' ? 'Kill switch engaged.' : 'Project paused.'}</b> Running agents stop at their next step; no new leases are granted.</div><button class="btn sm" data-act="resume">${ic('play')}Resume</button></div>`
+    : used >= .8 ? `<div class="banner amber">${ic('alert')}<div><b>${fmt.pct(used)} of project budget consumed.</b> Tasks auto-escalate at 100%.</div><button class="btn sm" data-act="editLimits">Adjust limit</button></div>` : '';
+  return `
+  ${banner}
+  <div class="page-head">
+    <div>
+      <div class="eyebrow">${statusPill(p.status)}<span>Command Deck</span>${p.restricted_names && p.restricted_names.length ? `<span class="pill t-red" title="Restricted entities enforced in gateway">${ic('shield')}${p.restricted_names.length} restricted</span>` : ''}</div>
+      <h1>${esc(p.name)}</h1>
+      ${p.goal ? `<div class="sub">${esc(p.goal)}</div>` : ''}
+    </div>
+    <div class="spacer"></div>
+    ${restrictedBlocks ? `<a class="btn danger" href="#/compliance">${ic('shield')}<b>${restrictedBlocks}</b> restricted blocks</a>` : ''}
+    ${inbox ? `<a class="btn" href="#/inbox">${ic('inbox')}<span><b>${inbox}</b> awaiting action</span>${ic('arrow')}</a>` : ''}
+  </div>
+  <div class="kpis">
+    ${kpi('Spend vs cap', `${fmt.usd(m.spent_micros)}<small>/ ${fmt.usd(m.budget_micros, 0)}</small>`, `<div class="meter ${used >= 1 ? 'bad' : used >= .8 ? 'warn' : ''}" style="flex:1"><i style="width:${clamp(used * 100, 0, 100)}%"></i></div><span class="num">${fmt.pct(used)}</span>`, sparkline(cum, 'var(--accent)'))}
+    ${kpi('Accepted tasks', fmt.num(m.accepted), `${fmt.num(totalTasks)} total on board`, sparkline(doneCum, 'var(--green)'), 'Work tasks that passed independent verification')}
+    ${kpi('Cost / accepted', fmt.usd(m.cost_per_accepted_micros), m.cost_per_confirmed_accepted_micros ? `${fmt.usd(m.cost_per_confirmed_accepted_micros)} per human-confirmed` : 'Needs spot checks for confirmed rate', '', 'Total spend divided by accepted work tasks')}
+    ${kpi('Reviewer precision', conf == null ? '—' : fmt.pct(conf), `${m.samples_agree}/${m.samples_agree + m.samples_disagree} agreed · ${m.samples_pending} pending`, '', 'Human spot-check agreement rate')}
+    ${kpi('Active swarm', `${running.length}<small>/ ${p.max_agents} cap</small>`, `${fmt.num(S.agents.length)} sessions total`)}
+    ${kpi('Burn rate', b ? `${fmt.usd(b.perHour)}<small>/hr</small>` : '—', b && b.secsLeft != null ? `~${fmt.dur(b.secsLeft)} runway at pace` : 'Calculated after 10m of activity')}
+    ${kpi('Cache hit rate', fmt.pct(m.cache_hit_rate), 'Input tokens served from prompt cache')}
+    ${kpi('Avg review rounds', (m.avg_review_rounds || 0).toFixed(2), `${fmt.num(m.model_calls)} model · ${fmt.num(m.tool_calls)} tool calls`)}
+  </div>
+  <div class="cols c-3-2" style="margin-top:14px">
+    <div class="panel"><div class="panel-h"><h3>Cumulative spend</h3><span class="sub">Real-time metered model cost vs budget cap</span></div>
+      <div class="panel-b">${areaChart(pts, { valueOf: x => x.cost_micros, cumulative: true, fmtY: moneyTick, fmtLast: v => fmt.usd(v), budget: m.budget_micros })}</div></div>
+    <div class="panel"><div class="panel-h"><h3>Throughput</h3><span class="sub">Model calls per bucket · <span style="color:var(--green)">●</span> tasks accepted</span></div>
+      <div class="panel-b">${barChart(pts, { valueOf: x => x.model_calls, overlayOf: x => x.tasks_done, fmtY: v => fmt.num(v) })}</div></div>
+  </div>
+  <div class="panel" style="margin-top:14px"><div class="panel-h"><h3>Task pipeline</h3><span class="sub">Distribution across lifecycle stages</span><div class="spacer"></div><a class="btn sm ghost" href="#/board">Open board ${ic('arrow')}</a></div>
+    <div class="panel-b">${pipeline(S.tasks)}</div></div>
+  <div class="cols c-3-2" style="margin-top:14px">
+    <div class="panel"><div class="panel-h"><h3>Live activity</h3><div class="spacer"></div><label class="check small"><input type="checkbox" id="feedCalls" ${S.feedCalls ? 'checked' : ''}>Include model &amp; tool calls</label></div>
+      <div class="panel-b scroll-keep" style="max-height:500px;overflow:auto">${feedHtml(S.events, { calls: S.feedCalls })}</div></div>
+    <div class="stack">
+      <div class="panel"><div class="panel-h"><h3>Active sessions</h3><span class="sub">${running.length} running</span><div class="spacer"></div><a class="btn sm ghost" href="#/agents">All agents ${ic('arrow')}</a></div>
+        <div class="panel-b">${running.length ? `<div class="sublist">${running.slice(0, 8).map(a => `<div class="subrow" data-agent="${a.id}">${roleTag(a.role, fmt.title(a.role) + ' ' + a.id.slice(0, 4))}<span class="ellipsis faint small" style="flex:1">${esc((byId().tasks[a.task_id] || {}).title || '')}</span>${classBadge(a.max_label)}<span class="pulse"></span></div>`).join('')}</div>` : `<div class="faint small">No agents currently running.</div>`}</div></div>
+      <div class="panel"><div class="panel-h"><h3>Spend by role</h3><div class="spacer"></div><a class="btn sm ghost" href="#/spend">Attribution ${ic('arrow')}</a></div><div class="panel-b">${roleSpend(m)}</div></div>
+    </div>
+  </div>`;
+};
+
+function roleSpend(m) {
+  const rows = {};
+  for (const r of m.by_role_model) rows[r.role] = (rows[r.role] || 0) + r.cost_micros;
+  const total = Object.values(rows).reduce((a, c) => a + c, 0) || 1;
+  const entries = Object.entries(rows).sort((a, c) => c[1] - a[1]);
+  if (!entries.length) return `<div class="faint small">No metered spend yet.</div>`;
+  const color = { manager: 'var(--violet)', worker: 'var(--accent)', reviewer: 'var(--teal)' };
+  return entries.map(([role, c]) => `<div style="margin-bottom:13px"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">${roleTag(role)}<span class="num mono">${fmt.usd(c)} <span class="faint">${fmt.pct(c / total)}</span></span></div><div class="meter"><i style="width:${c / total * 100}%;background:${color[role] || 'var(--slate)'}"></i></div></div>`).join('');
+}
+
+const RANK = { public: 0, internal: 1, confidential: 2, restricted: 3 };
+const uncleared = t => S.status && S.status.max_clearance && RANK[t.classification] > RANK[S.status.max_clearance] && ['created', 'ready', 'changes_needed'].includes(t.state);
+
+function taskTreeRows(tasks) {
+  const byParent = new Map();
+  const ids = new Set(tasks.map(t => t.id));
+  for (const t of tasks) {
+    const pid = t.parent_id && ids.has(t.parent_id) ? t.parent_id : null;
+    if (!byParent.has(pid)) byParent.set(pid, []);
+    byParent.get(pid).push(t);
+  }
+  const out = [];
+  const walk = (pid, depth) => {
+    const list = (byParent.get(pid) || []).sort((a, c) => (c.priority - a.priority) || (new Date(a.created_at) - new Date(c.created_at)));
+    for (const t of list) {
+      out.push({ task: t, depth });
+      walk(t.id, depth + 1);
+    }
+  };
+  walk(null, 0);
+  return out;
+}
+
+R.board = () => {
+  if (!S.project) return skeleton();
+  const maps = byId();
+  const q = S.boardQuery.toLowerCase();
+  const tasks = S.tasks.filter(t =>
+    (S.boardKind === 'all' || t.kind === S.boardKind) &&
+    (S.boardClass === 'all' || t.classification === S.boardClass) &&
+    (!q || (t.title + ' ' + t.goal + ' ' + t.id).toLowerCase().includes(q))
+  );
+  let body;
+  if (S.boardMode === 'table') {
+    const rows = taskTreeRows(tasks);
+    body = `<div class="panel"><div class="table-wrap" style="max-height:calc(100vh - 280px)"><table class="t"><thead><tr>
+      <th>Task hierarchy</th><th>State</th><th>Label</th><th class="hide-sm">Owner</th><th class="r hide-sm">Rounds</th><th class="r">Spend / Budget</th>
+    </tr></thead><tbody>
+    ${rows.map(({ task: t, depth }) => {
+      const owner = t.owner_agent && maps.agents[t.owner_agent];
+      const used = t.spent_micros / (t.budget_micros || 1);
+      return `<tr class="click" data-task="${t.id}">
+        <td style="max-width:460px"><div class="tree-indent" style="padding-left:${depth * 18}px">
+          ${depth > 0 ? '<span class="tree-branch">└─</span>' : ''}
+          <span class="kind" title="${esc(t.kind)}">${kindIcon(t.kind)}</span>
+          <span class="ellipsis" style="font-weight:${depth === 0 ? '620' : '500'}">${esc(t.title)}</span>
+          ${t.high_stakes ? `<span class="pill t-gold" title="Human sign-off required">${ic('scale')}</span>` : ''}
+          ${uncleared(t) ? `<span class="pill t-red">${ic('lock')}No cleared role</span>` : ''}
+        </div></td>
+        <td>${statePill(t.state)}</td>
+        <td>${classBadge(t.classification)}</td>
+        <td class="hide-sm">${owner ? `<span class="small"><span class="pulse" style="margin-right:6px"></span>${esc(fmt.title(owner.role))} ${esc(owner.id.slice(0, 4))}</span>` : '<span class="faint">—</span>'}</td>
+        <td class="r num hide-sm">${t.review_rounds ? `${t.review_rounds}/3` : '<span class="faint">0</span>'}</td>
+        <td class="r"><div class="mono" style="font-size:12px">${fmt.usd(t.spent_micros)} <span class="faint">/ ${fmt.usd(t.budget_micros, 2)}</span></div>
+          <div class="meter ${used >= 1 ? 'bad' : used >= .8 ? 'warn' : ''}" style="width:110px;margin:4px 0 0 auto;height:3px"><i style="width:${clamp(used * 100, 0, 100)}%"></i></div></td>
+      </tr>`;
+    }).join('')}
+    </tbody></table>${rows.length ? '' : emptyState('board', 'No matching tasks', 'Adjust filters or create a new task.')}</div></div>`;
+  } else {
+    const cols = GROUPS.map(g => {
+      const list = tasks.filter(t => (STATE[t.state] || {}).group === g.key)
+        .sort((a, c) => g.key === 'done' ? new Date(c.updated_at) - new Date(a.updated_at) : (c.priority - a.priority) || (new Date(a.created_at) - new Date(c.created_at)));
+      const shown = g.key === 'done' ? list.slice(0, 40) : list.slice(0, 120);
+      return `<div class="col"><div class="col-h"><span class="bar" style="background:${g.color}"></span><span class="t">${g.label}</span><span class="n">${list.length}</span></div>
+        <div class="cards">${shown.map(t => taskCard(t, maps, g.key)).join('') || `<div class="faint small" style="padding:10px 6px">Empty</div>`}</div>
+        ${list.length > shown.length ? `<div class="more faint small">+ ${list.length - shown.length} more</div>` : ''}</div>`;
+    }).join('');
+    body = `<div class="board">${cols}</div>`;
+  }
+  return `<div class="page-head"><div><div class="eyebrow">Task board</div><h1>Board</h1><div class="sub">Single source of truth. Atomic claims, nested budgets, and mandatory independent review before close.</div></div>
+      <div class="spacer"></div>
+      <div class="seg">
+        <button data-bmode="kanban" class="${S.boardMode === 'kanban' ? 'on' : ''}">${ic('board')} Kanban</button>
+        <button data-bmode="table" class="${S.boardMode === 'table' ? 'on' : ''}">${ic('table')} Tree table</button>
+      </div>
+    </div>
+    <div class="toolbar">
+      <input class="input" id="boardSearch" placeholder="Filter by title, goal, or ID…" value="${esc(S.boardQuery)}">
+      <div class="seg">${['all', 'goal', 'workstream', 'code', 'analysis', 'document', 'action'].map(k => `<button data-kind="${k}" class="${S.boardKind === k ? 'on' : ''}">${fmt.title(k)}</button>`).join('')}</div>
+      <select class="input" id="boardClass" style="width:155px;height:30px">
+        ${['all', 'public', 'internal', 'confidential', 'restricted'].map(c => `<option value="${c}" ${S.boardClass === c ? 'selected' : ''}>${c === 'all' ? 'All labels' : fmt.title(c)}</option>`).join('')}
+      </select>
+      <div class="spacer"></div><span class="faint small num">${tasks.length} tasks</span>
+    </div>
+    ${body}`;
+};
+
+function taskCard(t, maps, group) {
+  const used = t.spent_micros / (t.budget_micros || 1);
+  const owner = t.owner_agent && maps.agents[t.owner_agent];
+  const showState = (group !== 'done' && group !== 'queued') || t.state === 'cancelled';
+  return `<div class="tcard" data-task="${t.id}">
+    <div class="top"><span class="kind" title="${esc(t.kind)}">${kindIcon(t.kind)}</span><div class="ttl">${esc(t.title)}</div></div>
+    <div class="meta">${uncleared(t) ? `<span class="pill t-red" title="No role is cleared for ${esc(t.classification)} data">${ic('lock')}No cleared role</span>` : ''}${showState ? statePill(t.state) : ''}${t.classification !== 'internal' ? classBadge(t.classification) : ''}${t.high_stakes ? `<span class="pill t-gold" title="Requires human approval">${ic('scale')}High stakes</span>` : ''}
+      ${t.review_rounds ? `<span class="rounds" title="${t.review_rounds} failed review round(s)">${[0, 1, 2].map(i => `<i class="${i < t.review_rounds ? 'on' : ''}"></i>`).join('')}</span>` : ''}
+      <span class="cost">${fmt.usd(t.spent_micros)}</span></div>
+    ${t.spent_micros ? `<div class="meter ${used >= 1 ? 'bad' : used >= .8 ? 'warn' : ''}"><i style="width:${clamp(used * 100, 1, 100)}%"></i></div>` : ''}
+    ${owner ? `<div class="who"><span class="pulse"></span>${esc(fmt.title(owner.role))} ${esc(owner.id.slice(0, 4))} ${t.state === 'in_review' ? 'reviewing' : t.state === 'escalated' ? 'resolving' : 'working'}</div>` : ''}
+  </div>`;
+}
+
+R.inbox = () => {
+  if (!S.project) return skeleton();
+  const i = inboxItems(), maps = byId();
+  const total = i.approvals.length + i.decisions.length + i.escalations.length + i.samples.length;
+  const sec = (title, sub, items) => items ? `<div class="panel" style="margin-bottom:14px"><div class="panel-h"><h3>${title}</h3><span class="sub">${sub}</span></div><div style="margin-top:6px">${items}</div></div>` : '';
+  const approvals = i.approvals.map(a => `<div class="inbox-item"><div class="ii-icon t-amber">${ic('shield')}</div>
+      <div style="min-width:0"><div class="ii-title">${esc(TOOL_LABEL[a.tool] || 'Run ' + a.tool)} <span class="pill t-slate mono" style="margin-left:6px">${esc(a.tool)}</span></div>
+      <div class="ii-sub">Requested by ${agentLabel(a.agent_id, maps)} on ${taskLabel(a.task_id, maps)} · ${esc(a.reason)} · <span class="${new Date(a.expires_at) - Date.now() < 3600e3 ? 'delta-down' : ''}">${fmt.until(a.expires_at)}</span></div>
+      <pre class="code">${esc(JSON.stringify(a.args, null, 2))}</pre></div>
+      <div class="ii-actions"><button class="btn sm" data-approval="${a.id}" data-ok="0">Reject</button><button class="btn sm success" data-approval="${a.id}" data-ok="1">${ic('check')}Approve &amp; execute</button></div></div>`).join('');
+  const decisions = i.decisions.map(t => `<div class="inbox-item"><div class="ii-icon t-gold">${ic('scale')}</div>
+      <div style="min-width:0"><div class="ii-title">${esc(t.title)}</div><div class="ii-sub">${t.escalated ? 'Escalated by manager' : 'High-stakes deliverable — passed independent review, awaiting sign-off'} · ${classBadge(t.classification)} · <span class="mono">${fmt.usd(t.spent_micros)}</span></div>
+      ${t.progress_note ? `<pre class="code">${esc(t.progress_note)}</pre>` : ''}${t.review_notes ? `<div class="ii-sub" style="margin-top:8px"><b>Reviewer:</b> ${esc(t.review_notes)}</div>` : ''}</div>
+      <div class="ii-actions"><button class="btn sm ghost" data-task="${t.id}">Inspect</button><button class="btn sm" data-decide="${t.id}" data-ok="0">Send back</button><button class="btn sm success" data-decide="${t.id}" data-ok="1">${ic('check')}Approve</button></div></div>`).join('');
+  const escalations = i.escalations.map(t => `<div class="inbox-item"><div class="ii-icon t-red">${ic('alert')}</div>
+      <div style="min-width:0"><div class="ii-title">${esc(t.title)}</div><div class="ii-sub">${statePill(t.state)} · attempt ${t.attempts} · ${t.review_rounds} failed reviews</div><pre class="code">${esc(t.review_notes || 'No reason recorded.')}</pre></div>
+      <div class="ii-actions"><button class="btn sm ghost" data-task="${t.id}">Inspect</button><button class="btn sm danger" data-resolve="${t.id}" data-ok="0">Cancel</button><button class="btn sm" data-resolve="${t.id}" data-ok="1">${ic('refresh')}Retry</button></div></div>`).join('');
+  const samples = i.samples.slice(0, 25).map(s => `<div class="inbox-item"><div class="ii-icon t-teal">${ic('eye')}</div>
+      <div style="min-width:0"><div class="ii-title">${esc(s.title)}</div><div class="ii-sub">Accepted by reviewer · sampled for human calibration ${fmt.ago(s.created_at)}</div></div>
+      <div class="ii-actions"><button class="btn sm ghost" data-task="${s.task_id}">Inspect</button><button class="btn sm" data-sample="${s.task_id}" data-ok="0">Dispute</button><button class="btn sm success" data-sample="${s.task_id}" data-ok="1">${ic('check')}Confirm</button></div></div>`).join('');
+  return `<div class="page-head"><div><div class="eyebrow">Human-in-the-loop</div><h1>Inbox</h1><div class="sub">Gateway-enforced approval gates, high-stakes sign-offs, escalations, and reviewer calibration spot checks. Timeouts always escalate and never auto-approve.</div></div></div>
+    ${total ? '' : `<div class="panel">${emptyState('check', 'Queue clear', 'No approvals, high-stakes sign-offs, escalations, or spot checks waiting.')}</div>`}
+    ${sec('Held actions', `${i.approvals.length} pending · expiry escalates`, approvals)}
+    ${sec('High-stakes decisions', `${i.decisions.length} awaiting sign-off`, decisions)}
+    ${sec('Escalations', `${i.escalations.length} tasks requiring intervention`, escalations)}
+    ${sec('Spot-check calibration', `${i.samples.length} sampled — sets confirmed acceptance rate`, samples)}`;
+};
+
+R.channels = () => {
+  if (!S.project) return skeleton();
+  const maps = byId();
+  const chSet = new Set(['managers', 'project']);
+  for (const m of S.messages) chSet.add(m.channel);
+  const channels = ['all', ...[...chSet].sort()];
+  const list = S.messages.filter(m => S.channelFilter === 'all' || m.channel === S.channelFilter).slice().reverse();
+  return `<div class="page-head"><div><div class="eyebrow">Swarm communications</div><h1>Channels</h1><div class="sub">Directives, manager escalations, and agent questions (<span class="mono">ask</span>). Every message carries a data classification label and is written to the audit log.</div></div></div>
+    <div class="toolbar">
+      <div class="seg">${channels.map(c => `<button data-ch="${esc(c)}" class="${S.channelFilter === c ? 'on' : ''}">${c === 'all' ? 'All channels' : '#' + esc(c)}</button>`).join('')}</div>
+      <div class="spacer"></div>
+      <span class="faint small num">${list.length} ${list.length === 1 ? 'message' : 'messages'}</span>
+    </div>
+    <div class="panel">
+      <div class="msg-list scroll-keep" style="max-height:calc(100vh - 340px);overflow:auto">
+        ${list.length ? list.map(m => {
+          const isHuman = (m.sender || '').startsWith('human:');
+          const label = isHuman ? m.sender.slice(6) : actorText(m.sender);
+          return `<div class="msg-row">
+            <div class="msg-av ${isHuman ? 'human' : 'agent'}">${esc(label.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'AG')}</div>
+            <div style="min-width:0">
+              <div class="msg-head">
+                <b>${esc(label)}</b>
+                <span class="pill t-slate mono">#${esc(m.channel)}</span>
+                ${classBadge(m.classification)}
+                ${m.tainted ? '<span class="pill t-amber">tainted</span>' : ''}
+                ${m.task_id ? `<span class="small">${taskLabel(m.task_id, maps)}</span>` : ''}
+                <span class="spacer"></span>
+                <span class="faint small mono" title="${esc(fmt.datetime(m.created_at))}">${fmt.ago(m.created_at)}</span>
+              </div>
+              <div class="msg-body">${esc(m.body)}</div>
+            </div>
+          </div>`;
+        }).join('') : emptyState('channels', 'No messages yet', 'Agent questions and operator broadcasts appear here.')}
+      </div>
+      <form class="composer" id="msgForm" onsubmit="return false">
+        <select class="input" name="channel">${[...chSet].sort().map(c => `<option value="${esc(c)}" ${S.channelFilter === c ? 'selected' : ''}>#${esc(c)}</option>`).join('')}</select>
+        <input class="input" name="body" placeholder="Post directive or reply as ${esc(S.me)}…" required>
+        <button class="btn primary" id="msgSend">${ic('send')}Send</button>
+      </form>
+    </div>`;
+};
+
+R.compliance = () => {
+  if (!S.project || !S.metrics) return skeleton();
+  const p = S.project, m = S.metrics, maps = byId();
+  const blockedEvents = S.events.filter(e => e.kind === 'restricted_blocked');
+  const taintedAgents = S.agents.filter(a => a.tainted);
+  const sensitiveAgents = S.agents.filter(a => ['confidential', 'restricted'].includes(a.max_label));
+  const pendingApprovals = S.approvals.filter(a => a.project_id === S.pid);
+  const restricted = p.restricted_names || [];
+  return `<div class="page-head">
+      <div>
+        <div class="eyebrow">${ic('shield')} Second-line governance</div>
+        <h1>Compliance &amp; Information Barriers</h1>
+        <div class="sub">Code-enforced MNPI label monotonicity, restricted-entity screening, untrusted-input taint lockouts, and approved external communication outbox.</div>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn" data-act="editRestricted">${ic('edit')}Edit restricted list</button>
+    </div>
+    <div class="kpis" style="margin-bottom:14px">
+      ${kpi('Restricted blocks', fmt.num(blockedEvents.length), `${restricted.length} entities monitored in gateway`)}
+      ${kpi('Egress-locked sessions', fmt.num(taintedAgents.length), 'Tainted by untrusted content · external sends denied')}
+      ${kpi('Elevated-label sessions', fmt.num(sensitiveAgents.length), 'Touched confidential or restricted data')}
+      ${kpi('Outbox ledger', fmt.num(S.outbox.length), `${pendingApprovals.length} held pending human approval`)}
+    </div>
+    <div class="cols c-2" style="margin-bottom:14px">
+      <div class="panel">
+        <div class="panel-h"><h3>Restricted-entity list</h3><span class="sub">Screened case-insensitively on external, web, and MCP calls</span></div>
+        <div class="panel-b">
+          ${restricted.length ? `<div class="tag-list">${restricted.map(n => `<span class="rtag">${ic('lock')}${esc(n)}</span>`).join('')}</div>` : `<div class="faint small">No restricted entities configured on this project.</div>`}
+          ${blockedEvents.length ? `<div style="margin-top:14px"><div class="eyebrow">Recent blocks</div>${feedHtml(blockedEvents, { calls: true, limit: 8 })}</div>` : ''}
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h3>Approved external outbox</h3><span class="sub">Only human-approved sends reach this table</span></div>
+        <div class="table-wrap" style="margin-top:6px;max-height:280px"><table class="t"><thead><tr><th>#</th><th>Destination</th><th>Payload</th><th class="r">Status</th></tr></thead><tbody>
+          ${S.outbox.map(o => `<tr>
+            <td class="mono faint">${o.id}</td>
+            <td class="mono">${esc(o.destination)}</td>
+            <td style="max-width:260px"><div class="ellipsis" title="${esc(o.body)}">${esc(o.body)}</div></td>
+            <td class="r">${o.delivered_at ? `<span class="pill t-green">Delivered</span>` : `<span class="pill t-amber">Queued</span>`}</td>
+          </tr>`).join('')}
+        </tbody></table>${S.outbox.length ? '' : `<div class="panel-b faint small">No outbound messages have been approved and queued.</div>`}</div>
+      </div>
+    </div>
+    <div class="cols c-2">
+      <div class="panel">
+        <div class="panel-h"><h3>Session clearance &amp; taint posture</h3><span class="sub">Labels rise monotonically; taint persists for session lifetime</span></div>
+        <div class="table-wrap" style="margin-top:6px;max-height:340px"><table class="t"><thead><tr><th>Agent</th><th>Clearance</th><th>Max label</th><th>Egress</th><th class="r">Status</th></tr></thead><tbody>
+          ${S.agents.slice(0, 40).map(a => `<tr class="click" data-agent="${a.id}">
+            <td>${roleTag(a.role, fmt.title(a.role) + ' ' + a.id.slice(0, 4))}</td>
+            <td>${classBadge(a.clearance)}</td>
+            <td>${classBadge(a.max_label)}</td>
+            <td>${a.tainted ? '<span class="pill t-amber">Tainted · locked</span>' : '<span class="pill t-slate">Clean</span>'}</td>
+            <td class="r"><span class="faint small">${esc(fmt.title(a.status))}</span></td>
+          </tr>`).join('')}
+        </tbody></table>${S.agents.length ? '' : `<div class="panel-b faint small">No sessions recorded.</div>`}</div>
+      </div>
+      <div class="panel">
+        <div class="panel-h"><h3>Spawn governance log</h3><span class="sub">Orchestrator enforces caps &amp; budgets on manager spawn requests</span></div>
+        <div class="table-wrap" style="margin-top:6px;max-height:340px"><table class="t"><thead><tr><th>Requested by</th><th>Role × Qty</th><th>Decision</th><th class="r">When</th></tr></thead><tbody>
+          ${S.spawns.map(s => `<tr>
+            <td>${s.requested_by ? agentLabel(s.requested_by, maps) : '—'}</td>
+            <td class="mono">${esc(s.role)} × ${s.count}</td>
+            <td><span class="pill ${s.status === 'approved' ? 't-green' : s.status === 'rejected' ? 't-red' : 't-amber'}">${esc(fmt.title(s.status))}</span> <span class="faint small">${esc(s.decision_note || s.reason || '')}</span></td>
+            <td class="r faint num">${fmt.ago(s.created_at)}</td>
+          </tr>`).join('')}
+        </tbody></table>${S.spawns.length ? '' : `<div class="panel-b faint small">No manager spawn requests filed yet.</div>`}</div>
+      </div>
+    </div>`;
+};
+
+R.agents = () => {
+  if (!S.project) return skeleton();
+  const maps = byId();
+  const all = [...S.agents].sort((a, c) => (a.status === 'running' ? 0 : 1) - (c.status === 'running' ? 0 : 1) || new Date(c.started_at) - new Date(a.started_at));
+  const list = all.filter(a => (S.agentRole === 'all' || a.role === S.agentRole) && (S.agentStatus === 'all' || a.status === S.agentStatus));
+  const running = all.filter(a => a.status === 'running').length;
+  const roles = {}; for (const a of all) roles[a.role] = (roles[a.role] || 0) + 1;
+  const st = s => s === 'running' ? `<span class="pill t-accent"><span class="pulse"></span>Running</span>` : s === 'done' ? `<span class="pill t-green">Done</span>` : s === 'failed' ? `<span class="pill t-red">Failed</span>` : `<span class="pill t-slate">${esc(fmt.title(s))}</span>`;
+  return `<div class="page-head"><div><div class="eyebrow">Swarm operations</div><h1>Agents</h1><div class="sub">Every agent session with its role, model, clearance label, and taint status. Click any row to open the durable step-by-step replay.</div></div></div>
+    <div class="kpis" style="margin-bottom:14px">
+      ${kpi('Running now', running, `${S.project.max_agents} concurrent cap`)}
+      ${kpi('Total sessions', fmt.num(all.length), Object.entries(roles).map(([r, n]) => `${n} ${r}s`).join(' · ') || '—')}
+      ${kpi('Tainted sessions', all.filter(a => a.tainted).length, 'External sends blocked')}
+      ${kpi('Elevated labels', all.filter(a => ['confidential', 'restricted'].includes(a.max_label)).length, 'Confidential or restricted')}
+    </div>
+    <div class="toolbar">
+      <div class="seg">${['all', 'manager', 'worker', 'reviewer'].map(r => `<button data-arole="${r}" class="${S.agentRole === r ? 'on' : ''}">${fmt.title(r)}</button>`).join('')}</div>
+      <div class="seg">${['all', 'running', 'done', 'failed', 'stopped'].map(s => `<button data-astatus="${s}" class="${S.agentStatus === s ? 'on' : ''}">${fmt.title(s)}</button>`).join('')}</div>
+      <div class="spacer"></div><span class="faint small num">${list.length} ${list.length === 1 ? 'session' : 'sessions'}</span>
+    </div>
+    <div class="panel"><div class="table-wrap"><table class="t"><thead><tr><th>Agent</th><th>Status</th><th>Task</th><th class="hide-sm">Model</th><th>Label / Taint</th><th class="r hide-sm">Started</th><th class="r">Last step</th><th></th></tr></thead><tbody>
+    ${list.map(a => `<tr class="click" data-agent="${a.id}"><td>${roleTag(a.role, fmt.title(a.role) + ' ' + a.id.slice(0, 4))}</td><td>${st(a.status)}</td>
+      <td style="max-width:340px"><div class="ellipsis">${esc((maps.tasks[a.task_id] || {}).title || '—')}</div>${a.stopped_reason && a.status !== 'running' ? `<div class="faint small ellipsis">${esc(reasonText(a.stopped_reason))}</div>` : ''}</td>
+      <td class="mono faint hide-sm">${esc(a.model)}</td><td><div style="display:flex;gap:5px">${classBadge(a.max_label)}${a.tainted ? `<span class="pill t-amber">tainted</span>` : ''}</div></td>
+      <td class="r faint num hide-sm">${fmt.ago(a.started_at)}</td><td class="r faint num">${fmt.ago(a.last_step_at)}</td>
+      <td class="r">${a.status === 'running' ? `<button class="btn sm ghost" data-stop="${a.id}" title="Stop at next step">${ic('stop')}</button>` : `<span class="faint">${ic('chev')}</span>`}</td></tr>`).join('')}
+    </tbody></table>${list.length ? '' : emptyState('agents', 'No matching agents', 'Adjust filters or wait for tasks to be claimed.')}</div></div>`;
+};
+
+R.spend = () => {
+  const m = S.metrics; if (!m) return skeleton();
+  const pts = (S.series && S.series.points) || [];
+  const b = burn(S.series, m);
+  const rows = [...m.by_role_model].sort((a, c) => c.cost_micros - a.cost_micros);
+  const total = rows.reduce((s, r) => s + r.cost_micros, 0) || 1;
+  const tokens = rows.reduce((s, r) => s + r.tokens_in + r.tokens_out + r.cache_read, 0);
+  const color = { manager: 'var(--violet)', worker: 'var(--accent)', reviewer: 'var(--teal)' };
+  return `<div class="page-head"><div><div class="eyebrow">Cost attribution</div><h1>Spend</h1><div class="sub">Nested budgets are enforced atomically before every model call. Track cost per accepted task and per human-confirmed task across roles and models.</div></div>
+      <div class="spacer"></div><button class="btn" data-act="editLimits">${ic('sliders')}Adjust limits</button></div>
+    <div class="kpis">
+      ${kpi('Spent', fmt.usd(m.spent_micros), `of ${fmt.usd(m.budget_micros, 0)} · ${fmt.usd(Math.max(0, m.budget_micros - m.spent_micros))} remaining`)}
+      ${kpi('Cost / accepted', fmt.usd(m.cost_per_accepted_micros), `${fmt.num(m.accepted)} accepted tasks`)}
+      ${kpi('Cost / confirmed', fmt.usd(m.cost_per_confirmed_accepted_micros), 'Calibrated by spot checks')}
+      ${kpi('Burn rate', b ? fmt.usd(b.perHour) + '<small>/hr</small>' : '—', b && b.secsLeft != null ? `~${fmt.dur(b.secsLeft)} runway` : 'Calculated after 10m')}
+      ${kpi('Tokens metered', fmt.num(tokens), `${fmt.num(m.model_calls)} completions`)}
+      ${kpi('Cache hit rate', fmt.pct(m.cache_hit_rate), 'Prompt-cache input savings')}
+      ${kpi('Avg cost / call', fmt.usd(m.model_calls ? m.spent_micros / m.model_calls : null), 'Blended across roles')}
+      ${kpi('Avg review rounds', (m.avg_review_rounds || 0).toFixed(2), 'Rework multiplier')}
+    </div>
+    <div class="panel" style="margin-top:14px"><div class="panel-h"><h3>Cumulative spend</h3><span class="sub">Metered cost against project budget ceiling</span></div><div class="panel-b">${areaChart(pts, { valueOf: x => x.cost_micros, cumulative: true, fmtY: moneyTick, fmtLast: v => fmt.usd(v), budget: m.budget_micros, height: 230 })}</div></div>
+    <div class="panel" style="margin-top:14px"><div class="panel-h"><h3>Attribution by role &amp; model</h3><span class="sub">Token and dollar breakdown</span></div>
+      <div class="table-wrap" style="margin-top:6px"><table class="t"><thead><tr><th>Role</th><th>Model</th><th class="r">Calls</th><th class="r hide-sm">Input</th><th class="r hide-sm">Cached</th><th class="r hide-sm">Output</th><th class="r hide-sm">Cache %</th><th class="r">Cost</th><th style="width:20%">Share</th></tr></thead><tbody>
+      ${rows.map(r => {
+        const cRate = (r.tokens_in + r.cache_read) > 0 ? r.cache_read / (r.tokens_in + r.cache_read) : null;
+        return `<tr><td>${roleTag(r.role)}</td><td class="mono faint">${esc(r.model)}</td><td class="r num">${fmt.num(r.calls)}</td><td class="r num hide-sm">${fmt.num(r.tokens_in)}</td><td class="r num hide-sm">${fmt.num(r.cache_read)}</td><td class="r num hide-sm">${fmt.num(r.tokens_out)}</td><td class="r num hide-sm">${fmt.pct(cRate)}</td><td class="r num mono"><b>${fmt.usd(r.cost_micros)}</b></td>
+        <td><div style="display:flex;align-items:center;gap:9px"><div class="meter" style="flex:1"><i style="width:${r.cost_micros / total * 100}%;background:${color[r.role] || 'var(--slate)'}"></i></div><span class="faint num small" style="width:36px;text-align:right">${fmt.pct(r.cost_micros / total)}</span></div></td></tr>`;
+      }).join('')}
+      </tbody></table>${rows.length ? '' : emptyState('spend', 'No spend yet', 'Costs appear after the first model call.')}</div></div>`;
+};
+
+R.audit = () => {
+  if (!S.project) return skeleton();
+  const maps = byId();
+  const q = S.auditQuery.toLowerCase();
+  const list = S.events.filter(e =>
+    (S.auditClass === 'all' || e.classification === S.auditClass) &&
+    (!q || (e.kind + ' ' + e.actor + ' ' + JSON.stringify(e.payload)).toLowerCase().includes(q))
+  );
+  const kinds = ['all', 'tool_call', 'model_call', 'approval_requested', 'approval_decided', 'human_decision', 'reviewed', 'escalated', 'label_raised', 'agent_tainted', 'restricted_blocked', 'restricted_list_updated', 'project_limits_updated', 'spec_updated', 'task_done', 'project_status'];
+  return `<div class="page-head"><div><div class="eyebrow">${ic('lock')} Append-only · Postgres trigger enforced</div><h1>Audit log</h1><div class="sub">Immutable books-and-records trail of every model call, tool invocation, state transition, label change, and human decision.</div></div><div class="spacer"></div>
+      <div style="display:flex;gap:8px"><button class="btn" data-act="exportAuditJson">${ic('download')}JSONL</button><button class="btn" data-act="exportAudit">${ic('download')}CSV</button></div></div>
+    <div class="toolbar"><input class="input" id="auditSearch" placeholder="Search actor, kind, or payload…" value="${esc(S.auditQuery)}">
+      <select class="input" id="auditKind" style="width:210px;height:30px">${kinds.map(k => `<option value="${k}" ${S.auditKind === k ? 'selected' : ''}>${k === 'all' ? 'All event kinds' : fmt.title(k)}</option>`).join('')}</select>
+      <select class="input" id="auditClass" style="width:155px;height:30px">${['all', 'public', 'internal', 'confidential', 'restricted'].map(c => `<option value="${c}" ${S.auditClass === c ? 'selected' : ''}>${c === 'all' ? 'All labels' : fmt.title(c)}</option>`).join('')}</select>
+      <div class="spacer"></div><span class="faint small num">${list.length} ${list.length === 1 ? 'event' : 'events'} · click row to expand</span></div>
+    <div class="panel"><div class="table-wrap" style="max-height:calc(100vh - 290px)"><table class="t"><thead><tr><th style="width:88px">Time</th><th style="width:66px">#</th><th>Event</th><th style="width:185px" class="hide-sm">Actor</th><th style="width:115px">Label</th></tr></thead><tbody>
+    ${list.map(e => { const [tx] = describe(e, maps); const open = S.openEvents.has(e.id); return `<tr class="click" data-event="${e.id}"><td class="num mono faint">${fmt.time(e.created_at)}</td><td class="num mono faint">${e.id}</td><td style="min-width:0"><div><span class="pill t-slate mono" style="margin-right:8px">${esc(e.kind)}</span>${tx}</div>${open ? `<pre class="code">${esc(JSON.stringify(e.payload, null, 2))}</pre>` : ''}</td><td class="faint hide-sm"><div class="ellipsis" style="max-width:185px" title="${esc(e.actor)}">${esc(actorText(e.actor))}</div></td><td>${classBadge(e.classification)}</td></tr>`; }).join('')}
+    </tbody></table>${list.length ? '' : emptyState('audit', 'No matching events', 'Try a different search or filter.')}</div></div>`;
+};
+
+R.memory = () => {
+  if (!S.project) return skeleton();
+  const p = S.project;
+  const tone = { decision: 'violet', convention: 'accent', known_issue: 'red', glossary: 'teal', howto: 'green', note: 'slate', summary: 'gold' };
+  return `<div class="page-head"><div><div class="eyebrow">Institutional knowledge</div><h1>Memory &amp; Spec</h1><div class="sub">The versioned project spec is read by every session. Typed memory entries preserve decisions, conventions, and findings with full provenance and taint tags.</div></div>
+      <div class="spacer"></div><button class="btn" data-act="editSpec">${ic('edit')}Edit spec</button></div>
+    <div class="cols c-2-1">
+      <div class="stack">${S.memory.length ? S.memory.map(e => `<div class="panel"><div class="panel-b"><div style="display:flex;gap:7px;align-items:center;margin-bottom:9px;flex-wrap:wrap"><span class="pill t-${tone[e.kind] || 'slate'}">${esc(fmt.title(e.kind))}</span>${classBadge(e.classification)}${e.tainted ? '<span class="pill t-amber">untrusted provenance</span>' : ''}<div class="spacer"></div><span class="faint small">${fmt.ago(e.created_at)}</span></div>
+        <div style="font-weight:620;font-size:14px">${esc(e.title)}</div><div class="prose muted" style="margin-top:6px">${esc(e.body)}</div><div class="faint small mono" style="margin-top:9px">${esc(e.author)}</div></div></div>`).join('') : `<div class="panel">${emptyState('memory', 'No memory entries yet', 'Agents record decisions, conventions, and lessons here as they work.')}</div>`}</div>
+      <div class="panel" style="align-self:start"><div class="panel-h"><h3>Authoritative spec</h3><span class="pill t-gold mono">v${p.spec_version}</span></div><div class="panel-b">${p.spec ? `<div class="prose">${esc(p.spec)}</div>` : '<div class="faint small">No spec published yet. Click Edit spec or let a manager publish one via <span class="mono">update_spec</span>.</div>'}</div></div>
+    </div>`;
+};
+
+R.portfolio = () => {
+  const rows = S.overview;
+  if (!S.projects.length) return `<div class="hero">
+    <svg width="60" height="60" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="var(--surface-2)" stroke="var(--line-2)"/><rect x="6.5" y="7.5" width="19" height="3.2" rx="1.4" fill="var(--gold)"/><rect x="6.5" y="14.4" width="13.5" height="3.2" rx="1.4" fill="var(--accent)"/><rect x="6.5" y="21.3" width="17" height="3.2" rx="1.4" fill="var(--green)"/></svg>
+    <h1>Deploy a persistent agent department</h1><p>Create a project with a budget ceiling, concurrency cap, and restricted-entity list. Managers decompose work, workers execute in isolated sandboxes, and reviewers verify every result into an append-only audit trail.</p><button class="btn primary" data-act="newProject">${ic('plus')}Create first project</button></div>`;
+  if (!rows.length) return skeleton();
+  const tot = rows.reduce((a, r) => ({
+    spent: a.spent + r.metrics.spent_micros,
+    budget: a.budget + r.metrics.budget_micros,
+    accepted: a.accepted + r.metrics.accepted,
+    running: a.running + r.running_agents,
+    cap: a.cap + (r.project.status === 'active' ? r.project.max_agents : 0),
+    calls: a.calls + r.metrics.model_calls,
+  }), { spent: 0, budget: 0, accepted: 0, running: 0, cap: 0, calls: 0 });
+  const active = rows.filter(r => r.project.status === 'active').length;
+  const globalApprovals = S.approvals.length + S.samples.length;
+  return `<div class="page-head"><div><div class="eyebrow">Firmwide control plane</div><h1>Portfolio</h1><div class="sub">All active and historical projects on this deployment, with aggregate spend, verified throughput, and governance posture.</div></div></div>
+    <div class="kpis" style="margin-bottom:18px">
+      ${kpi('Aggregate spend', fmt.usd(tot.spent), `of ${fmt.usd(tot.budget, 0)} allocated`)}
+      ${kpi('Accepted tasks', fmt.num(tot.accepted), `${fmt.usd(tot.accepted ? tot.spent / tot.accepted : null)} blended / task`)}
+      ${kpi('Active swarm', `${fmt.num(tot.running)}<small>/ ${fmt.num(tot.cap)} cap</small>`, `${fmt.num(tot.calls)} total model calls`)}
+      ${kpi('Projects', `${rows.length}<small>${active} active</small>`, globalApprovals ? `${globalApprovals} pending approvals / checks` : 'All governance queues clear')}
+    </div>
+    <div class="pgrid">${rows.map(r => { const p = r.project, m = r.metrics, used = m.spent_micros / (m.budget_micros || 1);
+      const tasks = Object.entries(m.tasks_by_state).flatMap(([s, n]) => Array(n).fill({ state: s }));
+      const pInbox = S.approvals.filter(a => a.project_id === p.id).length + (m.tasks_by_state.awaiting_human || 0) + (m.tasks_by_state.escalated || 0);
+      return `<div class="panel pcard" data-project="${p.id}"><div class="h"><div style="min-width:0"><div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">${statusPill(p.status)}${r.running_agents ? `<span class="pill t-accent"><span class="pulse"></span>${r.running_agents}/${p.max_agents}</span>` : ''}${pInbox ? `<span class="pill t-amber">${pInbox} action</span>` : ''}${(p.restricted_names || []).length ? `<span class="pill t-red">${ic('lock')}${p.restricted_names.length}</span>` : ''}</div><div class="t ellipsis">${esc(p.name)}</div><div class="g ellipsis">${esc(p.goal || 'No goal set')}</div></div>${ring(used)}</div>
+        <div class="stats"><div><div class="k">Spent</div><div class="v">${fmt.usd(m.spent_micros)}</div></div><div><div class="k">Accepted</div><div class="v">${fmt.num(m.accepted)}</div></div><div><div class="k">Per task</div><div class="v">${fmt.usd(m.cost_per_accepted_micros)}</div></div></div>
+        ${pipeline(tasks, false)}<div class="faint small" style="margin-top:10px">Created ${fmt.ago(p.created_at)} · ${fmt.num(m.model_calls)} calls</div></div>`; }).join('')}</div>`;
+};
+
+function skeleton() {
+  return `<div class="skeleton" style="height:26px;width:240px;margin-bottom:20px"></div><div class="kpis">${'<div class="kpi"><div class="skeleton" style="height:11px;width:85px"></div><div class="skeleton" style="height:24px;width:125px;margin-top:11px"></div></div>'.repeat(4)}</div><div class="skeleton" style="height:240px;margin-top:14px"></div>`;
+}
+
+/* ===================================================================
+   Data loading and rendering
+   =================================================================== */
+let loading = false;
+async function checkAuth() {
+  try {
+    const res = await fetch('/api/auth', { headers: tokenStore.get() ? { authorization: 'Bearer ' + tokenStore.get() } : {} });
+    const a = await res.json();
+    S.authRequired = !!a.auth_required;
+    S.authenticated = !!a.authenticated;
+    if (S.authRequired && !S.authenticated) {
+      openAuthModal();
+      return false;
+    }
+    return true;
+  } catch (e) {
+    S.online = false;
+    renderChrome();
+    return false;
+  }
+}
+
+async function load() {
+  if (loading) return;
+  if (S.authRequired && !S.authenticated) return;
+  loading = true;
+  try {
+    const [status, projects] = await Promise.all([api('/status'), api('/projects')]);
+    S.status = status; S.projects = projects;
+    if (S.pid && !projects.find(p => p.id === S.pid)) S.pid = null;
+    if (!S.pid && projects.length) S.pid = projects[0].id;
+    if (S.pid) store.set('project', S.pid);
+    if (!S.pid && VIEWS[S.view].needsProject !== false) S.view = 'portfolio';
+    const v = S.view, pid = S.pid, jobs = [];
+    jobs.push(api('/approvals').then(x => S.approvals = x));
+    jobs.push(api('/samples').then(x => S.samples = x));
+    if (pid) {
+      jobs.push(api(`/projects/${pid}`).then(x => S.project = x));
+      jobs.push(api(`/projects/${pid}/metrics`).then(x => S.metrics = x));
+      jobs.push(api(`/projects/${pid}/tasks`).then(x => S.tasks = x));
+      jobs.push(api(`/projects/${pid}/agents`).then(x => S.agents = x));
+      jobs.push(api(`/projects/${pid}/messages`).then(x => S.messages = x));
+      if (v === 'overview' || v === 'spend') jobs.push(api(`/projects/${pid}/series`).then(x => S.series = x));
+      if (v === 'overview' || v === 'compliance') jobs.push(api(`/projects/${pid}/events?limit=${S.feedCalls ? 150 : 400}`).then(x => S.events = x));
+      if (v === 'audit') jobs.push(api(`/projects/${pid}/events?limit=500${S.auditKind !== 'all' ? '&kind=' + S.auditKind : ''}`).then(x => S.events = x));
+      if (v === 'memory') jobs.push(api(`/projects/${pid}/memory`).then(x => S.memory = x));
+      if (v === 'compliance') {
+        jobs.push(api(`/projects/${pid}/outbox`).then(x => S.outbox = x));
+        jobs.push(api(`/projects/${pid}/spawns`).then(x => S.spawns = x));
+      }
+    } else { S.project = null; S.metrics = null; S.tasks = []; S.agents = []; S.messages = []; }
+    if (v === 'portfolio') jobs.push(api('/overview').then(x => S.overview = x));
+    await Promise.all(jobs);
+    S.online = true;
+  } catch (e) {
+    if (S.authenticated) S.online = false;
+  } finally { loading = false; }
+  render();
+}
+
+function render() {
+  renderChrome();
+  const active = document.activeElement;
+  const keep = active && ['boardSearch', 'auditSearch'].includes(active.id) ? { id: active.id, pos: active.selectionStart } : null;
+  const sc = $('#view .scroll-keep'); const top = sc ? sc.scrollTop : 0;
+  const tw = $('#view .table-wrap'); const ttop = tw ? tw.scrollTop : 0;
+  CHARTS.length = 0;
+  $('#view').innerHTML = (R[S.view] || R.overview)();
+  paintCharts();
+  if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus(); el.setSelectionRange(keep.pos, keep.pos); } }
+  const sc2 = $('#view .scroll-keep'); if (sc2) sc2.scrollTop = top;
+  const tw2 = $('#view .table-wrap'); if (tw2) tw2.scrollTop = ttop;
+  if (S.drawer && S.drawer.kind === 'task') refreshDrawer();
+}
+
+/* ===================================================================
+   Drawer: task detail and durable session replay
+   =================================================================== */
+function openDrawer(html) { $('#drawer').innerHTML = html; $('#drawer').classList.add('on'); $('#scrim').classList.add('on'); }
+function closeDrawer() { $('#drawer').classList.remove('on'); $('#scrim').classList.remove('on'); S.drawer = null; }
+
+async function openTask(id) {
+  S.drawer = { kind: 'task', id };
+  openDrawer(`<div class="drawer-b">${skeleton()}</div>`);
+  await refreshDrawer();
+}
+let drawerBusy = false;
+async function refreshDrawer() {
+  if (!S.drawer || S.drawer.kind !== 'task' || drawerBusy) return;
+  drawerBusy = true;
+  try {
+    const d = await api('/tasks/' + S.drawer.id);
+    if (!S.drawer || S.drawer.id !== d.task.id) return;
+    const t = d.task, maps = byId();
+    const body = $('#drawer .drawer-b'); const scroll = body ? body.scrollTop : 0;
+    const used = t.spent_micros / (t.budget_micros || 1);
+    const evidence = t.evidence && Object.keys(t.evidence).length ? `<pre class="code">${esc(JSON.stringify(t.evidence, null, 2))}</pre>` : '';
+    let actions = '';
+    if (t.state === 'awaiting_human') actions = `<button class="btn" data-decide="${t.id}" data-ok="0">Send back</button><button class="btn success" data-decide="${t.id}" data-ok="1">${ic('check')}Approve</button>`;
+    else if (t.state === 'escalated' && !t.owner_agent) actions = `<button class="btn danger" data-resolve="${t.id}" data-ok="0">Cancel task</button><button class="btn" data-resolve="${t.id}" data-ok="1">${ic('refresh')}Retry</button>`;
+    else if (!['done', 'cancelled'].includes(t.state)) actions = `<button class="btn danger" data-cancel="${t.id}">Cancel task</button>`;
+    const owner = t.owner_agent ? agentLabel(t.owner_agent, maps) : '<span class="faint">Unassigned</span>';
+    const history = d.events.filter(e => e.kind !== 'model_call' && e.kind !== 'task_ready');
+    $('#drawer').innerHTML = `
+      <div class="drawer-h"><span class="kind" style="width:36px;height:36px;border-radius:9px">${kindIcon(t.kind)}</span>
+        <div style="flex:1;min-width:0"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px">${statePill(t.state)}${classBadge(t.classification)}<span class="pill t-slate">${esc(fmt.title(t.kind))}</span>${t.high_stakes ? `<span class="pill t-gold">${ic('scale')}High stakes</span>` : ''}</div><h2>${esc(t.title)}</h2><div class="faint small mono" style="margin-top:4px;display:flex;align-items:center;gap:6px"><span>${t.id}</span><button class="btn sm ghost" data-copy="${t.id}" style="height:20px;padding:0 5px" title="Copy ID">${ic('copy')}</button></div></div>
+        <button class="btn icon ghost" data-act="closeDrawer" title="Close (Esc)">${ic('x')}</button></div>
+      <div class="drawer-b">
+        <div class="facts">
+          <div><div class="k">Spend / cap</div><div class="v mono">${fmt.usd(t.spent_micros)} <span class="faint small">/ ${fmt.usd(t.budget_micros, 2)}</span></div><div class="meter ${used >= 1 ? 'bad' : used >= .8 ? 'warn' : ''}" style="margin-top:6px;height:3.5px"><i style="width:${clamp(used * 100, 0, 100)}%"></i></div></div>
+          <div><div class="k">Attempts</div><div class="v">${t.attempts}</div></div>
+          <div><div class="k">Review rounds</div><div class="v">${t.review_rounds} <span class="faint small">of 3</span></div></div>
+          <div><div class="k">Lease holder</div><div class="v small">${owner}</div></div>
+        </div>
+        <div class="sec"><h4>Goal</h4><div class="prose">${esc(t.goal)}</div></div>
+        ${t.acceptance ? `<div class="sec"><h4>Acceptance criteria</h4><div class="prose">${esc(t.acceptance)}</div></div>` : ''}
+        ${t.progress_note ? `<div class="sec"><h4>Latest progress</h4><div class="prose">${esc(t.progress_note)}</div></div>` : ''}
+        ${evidence ? `<div class="sec"><h4>Submitted evidence</h4>${evidence}</div>` : ''}
+        ${t.review_notes ? `<div class="sec"><h4>Review notes</h4><div class="prose">${esc(t.review_notes)}</div></div>` : ''}
+        ${t.handoff_note ? `<div class="sec"><h4>Handoff note</h4><div class="prose muted">${esc(t.handoff_note)}</div></div>` : ''}
+        ${d.children.length ? `<div class="sec"><h4>Subtasks · ${d.children.filter(c => c.state === 'done').length} of ${d.children.length} done</h4>${pipeline(d.children, false)}<div class="sublist" style="margin-top:9px">${d.children.map(c => `<div class="subrow" data-task="${c.id}"><span class="kind">${kindIcon(c.kind)}</span><span class="ellipsis" style="flex:1">${esc(c.title)}</span>${statePill(c.state)}<span class="faint small mono">${fmt.usd(c.spent_micros)}</span></div>`).join('')}</div></div>` : ''}
+        ${d.dependencies.length ? `<div class="sec"><h4>Depends on</h4><div class="sublist">${d.dependencies.map(c => `<div class="subrow" data-task="${c.id}"><span class="ellipsis" style="flex:1">${esc(c.title)}</span>${statePill(c.state)}</div>`).join('')}</div></div>` : ''}
+        ${t.branch ? `<div class="sec"><h4>Git branch</h4><span class="mono pill t-slate">${esc(t.branch)}</span></div>` : ''}
+        <div class="sec"><h4>Audit timeline · ${history.length} events</h4><div class="timeline">${history.map(e => { const [tx, tone] = describe(e, maps); return `<div class="tl"><span class="mk ${tone}"></span><div class="tx">${tx}</div><div class="tm">${fmt.datetime(e.created_at)}</div></div>`; }).join('')}</div></div>
+      </div>
+      ${actions ? `<div class="drawer-f">${actions}</div>` : ''}`;
+    const nb = $('#drawer .drawer-b'); if (nb) nb.scrollTop = scroll;
+  } catch (e) { toast(e.message, 'red'); }
+  finally { drawerBusy = false; }
+}
+
+async function openAgent(id) {
+  S.drawer = { kind: 'agent', id };
+  openDrawer(`<div class="drawer-b">${skeleton()}</div>`);
+  try {
+    const steps = await api(`/agents/${id}/steps`);
+    const a = S.agents.find(x => x.id === id) || { id, role: 'agent', status: '', model: '', max_label: 'internal', clearance: 'confidential' };
+    const task = byId().tasks[a.task_id];
+    let calls = 0;
+    const turns = steps.map(s => {
+      const p = s.payload || {};
+      if (s.kind === 'brief' || s.kind === 'handoff') {
+        const text = ((p.message || {}).content || []).map(b => b.text || '').join('\n');
+        return `<details class="fold" ${s.seq === 0 ? '' : 'open'}><summary>${ic(s.kind === 'brief' ? 'document' : 'refresh')}<span>#${s.seq} · ${s.kind === 'brief' ? 'Initial session brief' : 'Context handoff brief'}</span><span class="spacer"></span><span class="faint mono">${fmt.num(text.length)} chars</span></summary><div class="fold-body">${esc(text)}</div></details>`;
+      }
+      if (s.kind === 'model') {
+        if (p.purpose === 'handoff') return `<div class="turn"><div class="who">${ic('refresh')} #${s.seq} · Wrote handoff summary</div></div>`;
+        calls++;
+        const parts = (p.content || []).map(b => {
+          if (b.type === 'text' && b.text) return `<div class="bubble">${esc(b.text)}</div>`;
+          if (b.type === 'tool_use') return `<div class="toolcall"><div class="th">${ic('arrow')}${esc(b.name)}<span class="spacer"></span><span class="faint">${esc((b.id || '').length > 18 ? '…' + b.id.slice(-12) : (b.id || ''))}</span></div><pre>${esc(JSON.stringify(b.input, null, 2))}</pre></div>`;
+          if (b.type === 'thinking' && b.thinking) return `<details class="fold"><summary>${ic('spark')}<span>Extended thinking</span></summary><div class="fold-body">${esc(b.thinking)}</div></details>`;
+          if (b.type === 'thinking' || b.type === 'redacted_thinking') return `<div class="faint small" style="margin:4px 0 8px;display:flex;align-items:center;gap:6px">${ic('spark')} Redacted reasoning block</div>`;
+          return '';
+        }).join('');
+        return `<div class="turn"><div class="who">${roleTag(a.role, '')} #${s.seq} · Turn ${calls} <span class="faint mono" style="text-transform:none;letter-spacing:0;font-weight:500">· ${esc(p.stop_reason || '')}${p.provider ? ' · ' + esc(p.provider) : ''}</span></div>${parts}</div>`;
+      }
+      if (s.kind === 'tool') {
+        const b = p.block || {};
+        const content = typeof b.content === 'string' ? b.content : JSON.stringify(b.content, null, 2);
+        return `<div class="toolcall ${b.is_error ? 'err' : 'ok'}" style="margin:-6px 0 14px"><div class="th">${ic(b.is_error ? 'alert' : 'check')}#${s.seq} · ${esc(p.name || 'tool')} <span class="faint" style="font-weight:500">result</span>${p.end ? ` <span class="pill t-violet" style="margin-left:auto">session ended · ${esc(p.end)}</span>` : ''}</div><pre>${esc(content)}</pre></div>`;
+      }
+      if (s.kind === 'nudge') return `<div class="turn"><div class="who">${ic('alert')} #${s.seq} · Runtime nudge</div><div class="bubble brief">${esc(p.text)}</div></div>`;
+      return '';
+    }).join('');
+    $('#drawer').innerHTML = `
+      <div class="drawer-h">${roleTag(a.role, '')}<div style="flex:1;min-width:0"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:7px">${a.status === 'running' ? '<span class="pill t-accent"><span class="pulse"></span>Running</span>' : `<span class="pill t-slate">${esc(fmt.title(a.status))}</span>`}${classBadge(a.max_label)}${a.tainted ? '<span class="pill t-amber">tainted · egress locked</span>' : ''}<span class="pill t-slate mono">${esc(a.model)}</span></div>
+        <h2>${esc(fmt.title(a.role))} ${esc(id.slice(0, 4))} · durable step replay</h2><div class="faint small" style="margin-top:4px">${task ? `On <a href="#" data-task="${task.id}">${esc(task.title)}</a> · ` : ''}${steps.length} checkpointed steps · ${calls} model turns</div></div>
+        <button class="btn icon ghost" data-act="closeDrawer" title="Close (Esc)">${ic('x')}</button></div>
+      <div class="drawer-b">${turns || emptyState('agents', 'No steps recorded', 'This session has not recorded a step yet.')}</div>
+      ${a.status === 'running' ? `<div class="drawer-f"><button class="btn danger" data-stop="${id}">${ic('stop')}Stop at next step</button></div>` : ''}`;
+  } catch (e) { toast(e.message, 'red'); }
+}
+
+/* ===================================================================
+   Modals: Auth, Operator, Spec, Restricted List, Limits, Task, Project, Kill
+   =================================================================== */
+function openModal(html, locked = false) {
+  $('#modal').className = 'modal';
+  $('#modal').dataset.locked = locked ? '1' : '';
+  $('#modal').innerHTML = html;
+  $('#modalWrap').classList.add('on');
+  const f = $('#modal [autofocus]') || $('#modal input, #modal textarea');
+  if (f) f.focus({ preventScroll: true });
+}
+function closeModal() {
+  if ($('#modal').dataset.locked === '1') return;
+  $('#modalWrap').classList.remove('on');
+}
+function toast(msg, tone = 'green') {
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.innerHTML = `<span class="pill t-${tone}" style="padding:0 6px">${ic(tone === 'red' ? 'alert' : 'check')}</span><span>${esc(msg)}</span>`;
+  $('#toasts').appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 200); }, 3400);
+}
+function askText({ title, body, label, placeholder = '', confirm = 'Confirm', tone = 'primary', required = false }) {
+  return new Promise(resolve => {
+    openModal(`<div class="modal-h"><h3>${esc(title)}</h3>${body ? `<p>${esc(body)}</p>` : ''}</div>
+      <div class="modal-b"><div class="field"><label>${esc(label)}</label><textarea class="input" id="askText" placeholder="${esc(placeholder)}" autofocus></textarea></div></div>
+      <div class="modal-f"><button class="btn ghost" id="askCancel">Cancel</button><button class="btn ${tone}" id="askOk">${esc(confirm)}</button></div>`);
+    $('#askCancel').onclick = () => { closeModal(); resolve(null); };
+    $('#askOk').onclick = () => { const v = $('#askText').value.trim(); if (required && !v) { $('#askText').focus(); return; } closeModal(); resolve(v); };
+  });
+}
+
+function openAuthModal(errMsg = '') {
+  openModal(`<div class="modal-h"><div class="eyebrow">${ic('lock')} Protected deployment</div><h3>Sign in to Cadre Control Room</h3><p>This server requires <span class="mono">CADRE_API_TOKEN</span>. Enter the bearer token to authenticate.</p></div>
+    <form class="modal-b" id="authForm" onsubmit="return false">
+      ${errMsg ? `<div class="banner red" style="margin:0">${ic('alert')}<span>${esc(errMsg)}</span></div>` : ''}
+      <div class="field"><label>API Token</label><input class="input mono" type="password" name="token" required autofocus placeholder="Enter bearer token"></div>
+      <label class="check small"><input type="checkbox" name="persist"> Remember token in this browser</label>
+    </form>
+    <div class="modal-f"><button class="btn primary" id="authSubmit">${ic('lock')}Authenticate</button></div>`, true);
+  $('#authSubmit').onclick = async () => {
+    const f = $('#authForm'); if (!f.reportValidity()) return;
+    const d = new FormData(f);
+    tokenStore.set(String(d.get('token') || '').trim(), d.get('persist') === 'on');
+    const ok = await checkAuth();
+    if (ok) {
+      $('#modal').dataset.locked = '';
+      closeModal();
+      toast('Authenticated');
+      load();
+    } else {
+      tokenStore.clear();
+      openAuthModal('Invalid API token');
+    }
+  };
+}
+
+function operatorModal() {
+  openModal(`<div class="modal-h"><h3>Operator identity</h3><p>Sent as <span class="mono">x-cadre-user</span> and recorded in the append-only audit log for every approval, directive, and status change.</p></div>
+    <form class="modal-b" id="opForm" onsubmit="return false">
+      <div class="field"><label>Operator handle</label><input class="input mono" name="me" value="${esc(S.me)}" required autofocus placeholder="e.g. m.wang"></div>
+    </form>
+    <div class="modal-f">
+      ${S.authRequired ? `<button class="btn danger" id="opSignOut" style="margin-right:auto">${ic('lock')}Sign out</button>` : ''}
+      <button class="btn ghost" data-act="closeModal">Cancel</button>
+      <button class="btn primary" id="opSave">Save</button>
+    </div>`);
+  if ($('#opSignOut')) $('#opSignOut').onclick = () => { tokenStore.clear(); S.authenticated = false; closeModal(); openAuthModal('Signed out'); };
+  $('#opSave').onclick = () => {
+    const v = ($('#opForm [name=me]').value || '').trim();
+    if (!v) return;
+    S.me = v; store.set('me', v); closeModal(); renderChrome(); toast(`Acting as ${v}`);
+  };
+}
+
+function editSpecModal() {
+  const p = S.project; if (!p) return;
+  openModal(`<div class="modal-h"><h3>Edit authoritative project spec</h3><p>Updating creates version <b>v${p.spec_version + 1}</b> and records <span class="mono">spec_updated</span> in the audit log.</p></div>
+    <form class="modal-b" id="specForm" onsubmit="return false">
+      <div class="field"><label>Project specification (Markdown)</label><textarea class="input mono" name="spec" style="min-height:240px" autofocus>${esc(p.spec || '')}</textarea></div>
+    </form>
+    <div class="modal-f"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" id="specSave">Publish v${p.spec_version + 1}</button></div>`);
+  $('#specSave').onclick = async () => {
+    try {
+      const r = await post(`/projects/${S.pid}/spec`, { spec: $('#specForm [name=spec]').value });
+      closeModal(); toast(`Published spec v${r.version}`); load();
+    } catch (e) { toast(e.message, 'red'); }
+  };
+}
+
+function editRestrictedModal() {
+  const p = S.project; if (!p) return;
+  openModal(`<div class="modal-h"><h3>Restricted-entity list</h3><p>Any external, web, or MCP tool call whose arguments match a name below is immediately blocked and audited at <span class="mono">restricted</span> classification.</p></div>
+    <form class="modal-b" id="resForm" onsubmit="return false">
+      <div class="field"><label>One entity or ticker per line</label><textarea class="input mono" name="names" style="min-height:150px" autofocus placeholder="Halvorsen Devices&#10;HLVR">${esc((p.restricted_names || []).join('\n'))}</textarea></div>
+    </form>
+    <div class="modal-f"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" id="resSave">${ic('shield')}Update restricted list</button></div>`);
+  $('#resSave').onclick = async () => {
+    try {
+      const names = $('#resForm [name=names]').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+      await post(`/projects/${S.pid}/restricted`, { restricted_names: names });
+      closeModal(); toast(`Restricted list updated (${names.length} entries)`); load();
+    } catch (e) { toast(e.message, 'red'); }
+  };
+}
+
+function editLimitsModal() {
+  const p = S.project; if (!p) return;
+  openModal(`<div class="modal-h"><h3>Project budget &amp; swarm cap</h3><p>Enforced before every model call and dispatch tick. Changes are written to the audit log.</p></div>
+    <form class="modal-b" id="limForm" onsubmit="return false">
+      <div class="grid2">
+        <div class="field"><label>Budget cap (USD)</label><input class="input mono" name="budget_usd" type="number" min="1" step="1" value="${(p.budget_micros / 1e6).toFixed(2)}" required autofocus></div>
+        <div class="field"><label>Max concurrent agents</label><input class="input mono" name="max_agents" type="number" min="1" max="5000" value="${p.max_agents}" required></div>
+      </div>
+    </form>
+    <div class="modal-f"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" id="limSave">Apply limits</button></div>`);
+  $('#limSave').onclick = async () => {
+    const f = $('#limForm'); if (!f.reportValidity()) return;
+    const d = new FormData(f);
+    try {
+      await post(`/projects/${S.pid}/limits`, { budget_usd: parseFloat(d.get('budget_usd')), max_agents: parseInt(d.get('max_agents'), 10) });
+      closeModal(); toast('Project limits updated'); load();
+    } catch (e) { toast(e.message, 'red'); }
+  };
+}
+
+function newTaskModal() {
+  if (!S.project) return newProjectModal();
+  openModal(`<div class="modal-h"><h3>New task</h3><p>A <b>goal</b> is decomposed by a manager into verifiable subtasks. Other kinds dispatch directly to workers.</p></div>
+    <form class="modal-b" id="taskForm" onsubmit="return false">
+      <div class="field"><label>Title</label><input class="input" name="title" required autofocus placeholder="Post-earnings coverage refresh"></div>
+      <div class="field"><label>Goal</label><textarea class="input" name="goal" required placeholder="Specify deliverable and scope. For goals, list workstreams with “- ” lines."></textarea></div>
+      <div class="field"><label>Acceptance criteria</label><textarea class="input" name="acceptance" style="min-height:60px" placeholder="Exact checks a reviewer must independently verify"></textarea></div>
+      <div class="grid2">
+        <div class="field"><label>Kind</label><select class="input" name="kind">${['goal', 'workstream', 'analysis', 'document', 'code', 'action'].map(k => `<option value="${k}" ${k === 'goal' ? 'selected' : ''}>${fmt.title(k)}</option>`).join('')}</select></div>
+        <div class="field"><label>Classification</label><select class="input" name="classification">${['public', 'internal', 'confidential', 'restricted'].map(k => `<option value="${k}" ${k === 'internal' ? 'selected' : ''}>${fmt.title(k)}</option>`).join('')}</select></div>
+        <div class="field"><label>Budget (USD)</label><input class="input mono" name="budget_usd" type="number" min="0.1" step="0.5" value="10"></div>
+        <div class="field"><label>Priority</label><input class="input mono" name="priority" type="number" value="0"></div>
+      </div>
+      <label class="check"><input type="checkbox" name="high_stakes"> High stakes — require explicit human sign-off after review</label>
+    </form>
+    <div class="modal-f"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" id="taskSubmit">${ic('plus')}Create task</button></div>`);
+  $('#taskSubmit').onclick = async () => {
+    const f = $('#taskForm'); if (!f.reportValidity()) return;
+    const d = new FormData(f);
+    try {
+      await post(`/projects/${S.pid}/tasks`, { title: d.get('title'), goal: d.get('goal'), acceptance: d.get('acceptance'), kind: d.get('kind'), classification: d.get('classification'), budget_usd: parseFloat(d.get('budget_usd')), priority: parseInt(d.get('priority') || '0', 10), high_stakes: d.get('high_stakes') === 'on' });
+      closeModal(); toast('Task created'); load();
+    } catch (e) { toast(e.message, 'red'); }
+  };
+}
+
+function newProjectModal() {
+  openModal(`<div class="modal-h"><h3>New project</h3><p>Configure a hard budget cap, concurrency ceiling, and optional compliance restricted list.</p></div>
+    <form class="modal-b" id="projForm" onsubmit="return false">
+      <div class="field"><label>Name</label><input class="input" name="name" required autofocus placeholder="Q4 Coverage — Semiconductors"></div>
+      <div class="field"><label>Goal</label><input class="input" name="goal" placeholder="One-line project mandate"></div>
+      <div class="grid2">
+        <div class="field"><label>Budget (USD)</label><input class="input mono" name="budget_usd" type="number" min="1" value="100"></div>
+        <div class="field"><label>Max concurrent agents</label><input class="input mono" name="max_agents" type="number" min="1" value="10"></div>
+      </div>
+      <div class="field"><label>Git repository <span class="faint">(optional)</span></label><input class="input mono" name="repo_path" placeholder="/path/to/repo"><div class="hint">Code tasks get isolated worktrees and pass the serialized merge queue.</div></div>
+      <div class="field"><label>Test command <span class="faint">(optional)</span></label><input class="input mono" name="test_command" placeholder="cargo test"></div>
+      <div class="field"><label>Restricted names <span class="faint">(optional, comma-separated)</span></label><input class="input" name="restricted" placeholder="Halvorsen Devices, HLVR"><div class="hint">External, web, and MCP calls matching these names are blocked and logged.</div></div>
+    </form>
+    <div class="modal-f"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn primary" id="projSubmit">Create project</button></div>`);
+  $('#projSubmit').onclick = async () => {
+    const f = $('#projForm'); if (!f.reportValidity()) return;
+    const d = new FormData(f);
+    try {
+      const p = await post('/projects', { name: d.get('name'), goal: d.get('goal'), budget_usd: parseFloat(d.get('budget_usd')), max_agents: parseInt(d.get('max_agents'), 10), repo_path: d.get('repo_path'), test_command: d.get('test_command'), restricted_names: String(d.get('restricted') || '').split(',').map(s => s.trim()).filter(Boolean) });
+      closeModal(); S.pid = p.id; store.set('project', p.id); toast('Project created'); location.hash = '#/overview'; load();
+    } catch (e) { toast(e.message, 'red'); }
+  };
+}
+
+function killModal() {
+  const p = S.project;
+  openModal(`<div class="modal-h"><h3 style="color:var(--red)">Engage kill switch</h3><p>Every running agent in <b>${esc(p.name)}</b> stops at its next step and no new leases are granted until resumed. In-flight tasks return cleanly to the board.</p></div>
+    <div class="modal-b"><div class="field"><label>Type project name to confirm</label><input class="input" id="killName" autofocus placeholder="${esc(p.name)}"></div></div>
+    <div class="modal-f"><button class="btn ghost" data-act="closeModal">Cancel</button><button class="btn danger solid" id="killOk" disabled>${ic('power')}Engage kill switch</button></div>`);
+  $('#killName').oninput = e => { $('#killOk').disabled = e.target.value.trim() !== p.name; };
+  $('#killOk').onclick = async () => { await setStatus('killed'); closeModal(); };
+}
+
+async function setStatus(status) {
+  try { await post(`/projects/${S.pid}/status`, { status }); toast(status === 'active' ? 'Project resumed' : status === 'paused' ? 'Project paused' : 'Kill switch engaged', status === 'active' ? 'green' : 'amber'); load(); }
+  catch (e) { toast(e.message, 'red'); }
+}
+
+function showMenu(anchor, items) {
+  const m = $('#menu');
+  m.innerHTML = items.map(i => i === '-' ? '<div class="menu-sep"></div>' : `<div class="menu-item ${i.on ? 'on' : ''}" data-mi="${esc(i.id)}">${i.icon ? ic(i.icon) : `<span class="pill ${i.tone || 't-slate'}" style="width:8px;height:8px;padding:0;border-radius:50%"></span>`}<span class="ellipsis" style="flex:1">${esc(i.label)}</span>${i.on ? ic('check') : ''}</div>`).join('');
+  const r = anchor.getBoundingClientRect();
+  m.style.left = r.left + 'px'; m.style.top = (r.bottom + 6) + 'px'; m.style.width = Math.max(r.width, 260) + 'px';
+  m.classList.add('on');
+  m.onclick = e => { const it = e.target.closest('[data-mi]'); if (!it) return; m.classList.remove('on'); const f = items.find(x => x.id === it.dataset.mi); f && f.run(); };
+}
+
+function switchProject(id) {
+  S.pid = id; store.set('project', id);
+  S.series = null; S.events = []; S.memory = []; S.messages = []; S.outbox = []; S.spawns = []; S.project = null; S.metrics = null;
+  closeDrawer();
+  if (VIEWS[S.view].needsProject === false) location.hash = '#/overview'; else { render(); load(); }
+}
+
+function paletteItems() {
+  const items = Object.entries(VIEWS).map(([k, v], i) => ({ label: 'Go to ' + v.label, group: 'View · ' + (i < 9 ? (i + 1) : '0'), icon: v.icon, run: () => location.hash = '#/' + k }));
+  items.push({ label: 'New task', group: 'Action · N', icon: 'plus', run: newTaskModal }, { label: 'New project', group: 'Action', icon: 'plus', run: newProjectModal });
+  if (S.project) {
+    items.push({ label: 'Adjust budget & concurrency limits', group: 'Risk', icon: 'sliders', run: editLimitsModal });
+    items.push({ label: 'Edit restricted-entity list', group: 'Compliance', icon: 'shield', run: editRestrictedModal });
+    items.push({ label: 'Edit project spec', group: 'Knowledge', icon: 'edit', run: editSpecModal });
+    items.push(S.project.status === 'active' ? { label: 'Pause project', group: 'Control', icon: 'pause', run: () => setStatus('paused') } : { label: 'Resume project', group: 'Control', icon: 'play', run: () => setStatus('active') });
+    items.push({ label: 'Engage kill switch', group: 'Emergency', icon: 'power', run: killModal });
+  }
+  items.push({ label: 'Set operator audit identity', group: 'Settings', icon: 'lock', run: operatorModal });
+  items.push({ label: 'Toggle light / dark theme', group: 'Settings', icon: 'sun', run: toggleTheme });
+  for (const p of S.projects) items.push({ label: p.name, group: 'Project', icon: 'portfolio', run: () => switchProject(p.id) });
+  for (const t of S.tasks.slice(0, 500)) items.push({ label: t.title, group: (STATE[t.state] || {}).label || 'Task', icon: P[t.kind] ? t.kind : 'document', run: () => openTask(t.id) });
+  return items;
+}
+function openPalette() {
+  const all = paletteItems();
+  openModal(`<input class="input" id="palQ" placeholder="Jump to view, task, project, or governance action…" autofocus><div class="pal-list" id="palList"></div><div class="pal-foot"><span><kbd>↑</kbd> <kbd>↓</kbd> navigate</span><span><kbd>↵</kbd> run</span><span><kbd>esc</kbd> close</span></div>`);
+  $('#modal').className = 'modal palette';
+  let sel = 0, shown = [];
+  const draw = () => {
+    const q = $('#palQ').value.toLowerCase().trim();
+    shown = all.filter(i => !q || i.label.toLowerCase().includes(q) || i.group.toLowerCase().includes(q)).slice(0, 60);
+    sel = clamp(sel, 0, Math.max(0, shown.length - 1));
+    $('#palList').innerHTML = shown.map((i, k) => `<div class="pal-item ${k === sel ? 'on' : ''}" data-k="${k}">${ic(i.icon)}<span class="ellipsis">${esc(i.label)}</span><span class="grp">${esc(i.group)}</span></div>`).join('') || '<div class="faint" style="padding:16px">No results</div>';
+    const on = $('#palList .on'); on && on.scrollIntoView({ block: 'nearest' });
+  };
+  draw();
+  $('#palQ').oninput = () => { sel = 0; draw(); };
+  $('#palQ').onkeydown = e => {
+    if (e.key === 'ArrowDown') { sel++; draw(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { sel--; draw(); e.preventDefault(); }
+    else if (e.key === 'Enter' && shown[sel]) { closeModal(); shown[sel].run(); }
+  };
+  $('#palList').onclick = e => { const it = e.target.closest('[data-k]'); if (it) { closeModal(); shown[+it.dataset.k].run(); } };
+}
+
+function applyTheme() {
+  const t = S.theme || 'dark';
+  document.documentElement.dataset.theme = t;
+}
+function toggleTheme() { S.theme = document.documentElement.dataset.theme === 'light' ? 'dark' : 'light'; store.set('theme', S.theme); applyTheme(); render(); }
+
+function downloadFile(content, mime, ext) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.download = `cadre-audit-${((S.project || {}).name || 'project').replace(/[^A-Za-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 19).replace(/:/g, '')}.${ext}`;
+  a.click();
+}
+function exportAudit() {
+  const rows = [['id', 'time', 'kind', 'actor', 'classification', 'task_id', 'agent_id', 'payload']].concat(S.events.map(e => [e.id, e.created_at, e.kind, e.actor, e.classification, e.task_id || '', e.agent_id || '', JSON.stringify(e.payload)]));
+  const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+  downloadFile(csv, 'text/csv', 'csv');
+  toast(`Exported ${S.events.length} events (CSV)`);
+}
+function exportAuditJson() {
+  const jsonl = S.events.map(e => JSON.stringify(e)).join('\n') + '\n';
+  downloadFile(jsonl, 'application/x-ndjson', 'jsonl');
+  toast(`Exported ${S.events.length} events (JSONL)`);
+}
+
+/* ===================================================================
+   Event wiring
+   =================================================================== */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act],[data-task],[data-agent],[data-approval],[data-decide],[data-resolve],[data-sample],[data-stop],[data-cancel],[data-project],[data-kind],[data-bmode],[data-arole],[data-astatus],[data-ch],[data-event],[data-copy]');
+  if (!el) { if (!e.target.closest('#menu') && !e.target.closest('#switcher')) $('#menu').classList.remove('on'); return; }
+  const d = el.dataset;
+  if (el.tagName === 'A' && (d.task || d.agent)) e.preventDefault();
+  try {
+    if (d.copy) {
+      e.stopPropagation();
+      await navigator.clipboard.writeText(d.copy);
+      toast('Copied to clipboard');
+    } else if (d.act) {
+      const acts = {
+        pause: () => setStatus('paused'), resume: () => setStatus('active'), kill: killModal,
+        newTask: newTaskModal, newProject: newProjectModal, editSpec: editSpecModal,
+        editRestricted: editRestrictedModal, editLimits: editLimitsModal,
+        closeDrawer, closeModal, exportAudit, exportAuditJson,
+      };
+      acts[d.act] && acts[d.act]();
+    } else if (d.approval) {
+      el.disabled = true;
+      await post('/approvals/' + d.approval, { approve: d.ok === '1' });
+      toast(d.ok === '1' ? 'Approved and queued to outbox' : 'Rejected — agent notified', d.ok === '1' ? 'green' : 'amber'); load();
+    } else if (d.decide) {
+      let notes = '';
+      if (d.ok === '0') { notes = await askText({ title: 'Send back for revision', body: 'Returns task to a worker with your review notes.', label: 'Required changes', confirm: 'Send back', required: true }); if (notes == null) return; }
+      await post(`/tasks/${d.decide}/decide`, { approve: d.ok === '1', notes });
+      toast(d.ok === '1' ? 'Approved' : 'Sent back', d.ok === '1' ? 'green' : 'amber'); load();
+    } else if (d.resolve) {
+      let note = '';
+      if (d.ok === '1') { note = await askText({ title: 'Retry escalated task', body: 'Optional clearer instructions for the next worker.', label: 'Instructions', confirm: 'Retry' }); if (note == null) return; }
+      await post(`/tasks/${d.resolve}/resolve`, { retry: d.ok === '1', note });
+      toast(d.ok === '1' ? 'Returned to board' : 'Task cancelled', 'amber'); load();
+    } else if (d.sample) {
+      let notes = '';
+      if (d.ok === '0') { notes = await askText({ title: 'Dispute accepted work', body: 'Disputes lower the confirmed acceptance rate.', label: 'Reason for dispute', confirm: 'Record dispute', tone: 'danger solid', required: true }); if (notes == null) return; }
+      await post('/samples/' + d.sample, { agree: d.ok === '1', notes });
+      toast(d.ok === '1' ? 'Spot check confirmed' : 'Dispute recorded', d.ok === '1' ? 'green' : 'amber'); load();
+    } else if (d.stop) {
+      e.stopPropagation();
+      await post(`/agents/${d.stop}/stop`); toast('Agent will halt at next step', 'amber'); load();
+    } else if (d.cancel) {
+      openModal(`<div class="modal-h"><h3>Cancel this task?</h3><p>Dependent tasks will escalate.</p></div><div class="modal-f"><button class="btn ghost" data-act="closeModal">Keep</button><button class="btn danger solid" id="cOk">Cancel task</button></div>`);
+      $('#cOk').onclick = async () => { await post(`/tasks/${d.cancel}/cancel`); closeModal(); toast('Task cancelled', 'amber'); load(); };
+    } else if (d.project) {
+      S.pid = d.project; store.set('project', d.project); S.project = null; S.metrics = null; location.hash = '#/overview';
+    } else if (d.kind) { S.boardKind = d.kind; render(); }
+    else if (d.bmode) { S.boardMode = d.bmode; store.set('boardMode', d.bmode); render(); }
+    else if (d.arole) { S.agentRole = d.arole; render(); }
+    else if (d.astatus) { S.agentStatus = d.astatus; render(); }
+    else if (d.ch) { S.channelFilter = d.ch; render(); }
+    else if (d.event) {
+      if (e.target.closest('a,pre')) return;
+      const id = +d.event; S.openEvents.has(id) ? S.openEvents.delete(id) : S.openEvents.add(id); render();
+    } else if (d.agent) { openAgent(d.agent); }
+    else if (d.task) { e.preventDefault(); openTask(d.task); }
+  } catch (err) { toast(err.message, 'red'); el.disabled = false; }
+});
+
+document.addEventListener('submit', async e => {
+  if (e.target.id === 'msgForm') {
+    e.preventDefault();
+    const d = new FormData(e.target);
+    const channel = String(d.get('channel') || 'project').trim();
+    const body = String(d.get('body') || '').trim();
+    if (!body) return;
+    try {
+      await post(`/projects/${S.pid}/messages`, { channel, body });
+      e.target.reset();
+      toast(`Posted to #${channel}`);
+      load();
+    } catch (err) { toast(err.message, 'red'); }
+  }
+});
+
+document.addEventListener('input', e => {
+  if (e.target.id === 'boardSearch') { S.boardQuery = e.target.value; render(); }
+  if (e.target.id === 'auditSearch') { S.auditQuery = e.target.value; render(); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'feedCalls') { S.feedCalls = e.target.checked; load(); }
+  if (e.target.id === 'auditKind') { S.auditKind = e.target.value; load(); }
+  if (e.target.id === 'auditClass') { S.auditClass = e.target.value; render(); }
+  if (e.target.id === 'boardClass') { S.boardClass = e.target.value; render(); }
+});
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
+  if (e.key === 'Escape') { if ($('#modalWrap').classList.contains('on')) closeModal(); else if (S.drawer) closeDrawer(); else $('#menu').classList.remove('on'); return; }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey || $('#modalWrap').classList.contains('on')) return;
+  if (e.key === 'n') { e.preventDefault(); newTaskModal(); return; }
+  const keys = Object.keys(VIEWS);
+  const idx = e.key === '0' ? 9 : parseInt(e.key, 10) - 1;
+  if (idx >= 0 && idx < keys.length) location.hash = '#/' + keys[idx];
+});
+$('#scrim').onclick = closeDrawer;
+$('#modalWrap').onclick = e => { if (e.target.id === 'modalWrap') closeModal(); };
+$('#searchBtn').onclick = openPalette;
+$('#themeBtn').onclick = toggleTheme;
+$('#opBtn').onclick = operatorModal;
+$('#switcher').onclick = e => {
+  e.stopPropagation();
+  const tone = s => s === 'active' ? 't-green' : s === 'paused' ? 't-amber' : 't-red';
+  showMenu($('#switcher'), [
+    { id: '__all', label: 'All projects (Portfolio)', icon: 'portfolio', run: () => location.hash = '#/portfolio' },
+    '-',
+    ...S.projects.map(p => ({ id: p.id, label: p.name, on: p.id === S.pid, tone: tone(p.status), run: () => switchProject(p.id) })),
+    '-',
+    { id: '__new', label: 'New project', icon: 'plus', run: newProjectModal },
+  ]);
+};
+
+function route() {
+  const v = (location.hash.match(/^#\/(\w+)/) || [])[1];
+  S.view = VIEWS[v] ? v : (S.pid ? 'overview' : 'portfolio');
+  closeDrawer();
+  render();
+  load();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+let resizeTimer; window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); });
+
+(async () => {
+  applyTheme();
+  const ok = await checkAuth();
+  if (ok) route();
+  setInterval(() => { if (!document.hidden && !$('#modalWrap').classList.contains('on')) load(); }, 2500);
+})();
+</script>
+</body>
+</html>

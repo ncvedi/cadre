@@ -1,0 +1,321 @@
+# cadre
+
+**Self-hosted Rust orchestration platform for persistent multi-agent departments — built for regulated environments.**
+
+[![CI](https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)](.github/workflows/ci.yml)
+[![Rust](https://img.shields.io/badge/rust-1.80%2B-orange?logo=rust)](Cargo.toml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
+
+`cadre` runs coordinated swarms of Claude agents on long-horizon research, analysis, and software projects. Agents operate with strict separation of duties — **managers** plan and decompose goals, **workers** execute in isolated sandboxes, and **reviewers** independently verify deliverables before anything closes. A Postgres task board is the single source of truth, and Rust gateways enforce budgets, data-classification labels, untrusted-input taint tracking, restricted-entity screening, human approval gates, and an append-only audit log in code rather than prompts.
+
+<p align="center">
+  <img src="docs/screenshots/overview.png" alt="cadre Control Room — Command Deck Overview" width="100%">
+</p>
+
+<details>
+<summary><strong>More Control Room views (Hierarchy Tree Board &amp; Compliance / Information Barriers)</strong></summary>
+
+<p align="center">
+  <img src="docs/screenshots/board-tree.png" alt="cadre Control Room — Task Hierarchy Tree Table" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/compliance.png" alt="cadre Control Room — Compliance & Information Barriers" width="100%">
+</p>
+
+</details>
+
+---
+
+## Contents
+
+- [Quick start](#quick-start)
+- [Architecture](#architecture)
+- [Control Room UI & API](#control-room-ui--api)
+- [Security & compliance model](#security--compliance-model)
+- [Using real Claude models](#using-real-claude-models)
+- [Configuration](#configuration)
+- [Code layout](#code-layout)
+- [Development & load testing](#development--load-testing)
+- [Status & roadmap](#status--roadmap)
+- [License](#license)
+
+---
+
+## Quick start
+
+Requirements: **Rust 1.80+**, **Docker** (for Postgres and container sandboxes), and **git**.
+
+1. **Start Postgres** (or point `DATABASE_URL` at your own Postgres 14+ instance — `cadre` applies migrations automatically on startup):
+
+   ```bash
+   docker compose up -d
+   ```
+
+2. **Build**:
+
+   ```bash
+   cargo build --release
+   ```
+
+3. **Run an end-to-end swarm with the mock model** (zero tokens spent). A manager decomposes a goal into workstreams/subtasks, workers execute them, reviewers verify them, and gate checks print at the end:
+
+   ```bash
+   ./target/release/cadre demo
+   ```
+
+   Or run the **code scenario** (isolated git worktrees, automated test gating before review, and serialized rebase-and-test merge queue onto `main`):
+
+   ```bash
+   ./target/release/cadre demo --code
+   ```
+
+4. **Launch the Control Room** and seed realistic demo projects:
+
+   ```bash
+   ./target/release/cadre serve
+   # In a second terminal:
+   ./examples/showcase.sh http://127.0.0.1:7878
+   ```
+
+   Open [http://127.0.0.1:7878](http://127.0.0.1:7878).
+
+The examples below write `cadre` for `./target/release/cadre`.
+
+---
+
+## Architecture
+
+```
+ people ──► Control Room: Web UI · JSON API · CLI
+                         │
+                         ▼
+             Task Board (Postgres) ◄──── Orchestrator (deterministic Rust loop:
+               ▲            │            enforces caps & budgets, reaps expired
+     report    │            │ claim      leases, runs checks & merge queue)
+               │            ▼
+        Managers · Workers · Reviewers   (durable, replayable agent loops)
+                         │
+                         ▼
+   Model Gateway · Tool Gateway (policy, labels, taint, approvals) · Sandboxes
+                         │
+                         ▼
+   Claude API · MCP servers · Git worktrees · Append-only audit log
+```
+
+- **The board is the source of truth.** Agents are disposable; tasks and their full audit history are not. Claims are atomic (`FOR UPDATE SKIP LOCKED`) with heartbeat-renewed leases. If an agent crashes or stalls, its lease expires and the task returns to the board with the last handoff note.
+- **Durable execution & clean context handoffs.** Every model response and tool result is checkpointed to Postgres before the next step runs. On process restart, sessions replay from stored steps without re-executing side effects. When context fills, an agent writes a structured handoff summary and continues in a fresh session from the handoff, task record, versioned project spec, and relevant memory — never from a bloated transcript.
+- **No free-form worker chat.** Workers coordinate through task dependencies and deliverables on the board. Channels (`#managers`, `#project`) exist for managers and human operators, and workers request clarification via structured `ask` calls.
+
+See [docs/architecture.md](docs/architecture.md) for the full system design and multi-phase roadmap.
+
+### Task lifecycle
+
+```
+created ─► ready ─► working ─► in_review ─► done
+             ▲         │            │
+             │         ├─► blocked ─┘ (unblocks automatically when dependencies finish)
+             │         │
+             └─────────┴── changes_needed ◄── review or automated checks fail
+```
+
+Additional governance states: `merge_queue` (rebased + re-tested before fast-forward), `awaiting_human` (high-stakes sign-off or manager escalation), `awaiting_approval` (held external/high-risk tool call), `escalated` (manager triage), and `cancelled`. **Nothing reaches `done` without passing independent review.**
+
+### Roles
+
+Roles are data-driven (prompt, tool allowlist, primary & escalation models, step cap, clearance, and claim rules). Inspect defaults with `cadre roles` or override with `CADRE_ROLES=/path/to/roles.json`.
+
+| Role | Model (escalation) | Claims | Core tools |
+| --- | --- | --- | --- |
+| `manager` | `claude-sonnet-5-5` (`claude-opus-5-5`) | `goal` and `workstream` tasks; any `escalated` task | `create_subtask`, `wait_for_subtasks`, `update_spec`, `resolve_escalation`, `request_spawn` |
+| `worker` | `claude-sonnet-5-5` (`claude-opus-5-5`) | `code`, `analysis`, `document`, `action` tasks | file tools, `run_command`, `memory_*`, `ask`, `block_on`, `submit_for_review` |
+| `reviewer` | `claude-opus-5-5` | tasks in `in_review` whose automated checks passed | `read_file`, `run_command`, `approve`, `request_changes` |
+
+Tasks automatically escalate to the stronger model after 3 attempts or 2 failed review rounds. Managers never spawn agents directly — they submit a `request_spawn` record that the orchestrator evaluates against project concurrency caps and budgets.
+
+---
+
+## Control Room UI & API
+
+`cadre serve` serves an embedded, zero-build institutional Control Room UI alongside a full JSON API:
+
+- **Portfolio & Command Deck (`#/portfolio`, `#/overview`):** Live telemetry ticker (`Swarm`, `Budget`, `Accepted`), 8-metric KPI strip with sparklines, cumulative spend vs. budget cap, throughput charts, live activity stream, pause/resume, emergency kill switch, and live budget/cap limits editor.
+- **Task Board (`#/board`):** Switchable **Kanban** and **Hierarchy Tree Table** (`Goal → Workstream → Subtask`) with kind and classification filters plus nested spend bars.
+- **Human Inbox (`#/inbox`):** Unified queue for held external tool calls, high-stakes approvals, escalated tasks, and reviewer spot checks (`sample_rate`).
+- **Compliance & Information Barriers (`#/compliance`):** Live restricted-entity list editor, blocked-call counters, approved external outbox ledger, per-session clearance / max-label / taint matrix, and manager spawn governance log.
+- **Channels (`#/channels`):** Live operator and manager channels (`#managers`, `#project`, worker `ask` threads) with classification/taint badges and operator directive composer.
+- **Agents & Durable Step Replay (`#/agents`):** Filterable session ledger with a slide-over drawer showing every checkpointed step, initial brief/handoff, extended thinking, tool inputs/outputs, and per-agent stop controls.
+- **Audit Log & Memory (`#/audit`, `#/memory`):** Searchable, classification-filtered append-only audit log with **CSV** and **JSONL** export, plus versioned Authoritative Project Spec editor and typed institutional memory.
+- **Authentication & Attribution:** Optional `CADRE_API_TOKEN` bearer-token auth gate (constant-time comparison) and configurable `x-cadre-user` operator identity recorded on every action.
+
+### CLI commands
+
+| Command | Purpose |
+| --- | --- |
+| `cadre serve [--bind ADDR]` | Run orchestrator and Control Room server |
+| `cadre migrate` | Apply database migrations |
+| `cadre project create\|list\|pause\|resume\|kill` | Manage projects and engage/release kill switch |
+| `cadre task add\|list\|show\|cancel\|decide\|resolve` | Manage tasks, inspect history, decide escalations |
+| `cadre approvals list\|approve\|reject` | Inspect and decide held external/high-risk tool calls |
+| `cadre samples list\|decide` | Record human spot-check verdicts on accepted tasks |
+| `cadre metrics <project>` | Cost per accepted & confirmed task, spend by role/model, cache hit rate |
+| `cadre events <project> [--limit N]` | Query the append-only audit log |
+| `cadre roles` | Print active role definitions |
+| `cadre demo [--code] [--agents N] [--items N] [--real]` | Run end-to-end scenario with gate checks |
+| `cadre eval --suite FILE [--model mock\|anthropic]` | Run an evaluation suite ([`examples/eval-smoke.json`](examples/eval-smoke.json)) |
+| `cadre loadtest [--agents N] [--tasks N] [--latency-ms N]` | Benchmark orchestrator & Postgres throughput |
+
+### HTTP API endpoints
+
+All `/api/*` routes (except `GET /api/auth`) require `Authorization: Bearer <token>` when `CADRE_API_TOKEN` is set, and attribute operator actions via `x-cadre-user`.
+
+| Method & Path | Purpose |
+| --- | --- |
+| `GET /api/auth` | Check whether token auth is required and valid |
+| `GET /api/status`, `GET /api/overview` | Runtime status and firmwide portfolio summary |
+| `GET`, `POST /api/projects` | List or create projects |
+| `GET /api/projects/{id}` | Project detail |
+| `POST /api/projects/{id}/status` | Set `active`, `paused`, or `killed` |
+| `POST /api/projects/{id}/limits` | Update `budget_usd` and `max_agents` (audited) |
+| `POST /api/projects/{id}/spec` | Publish next version of authoritative project spec |
+| `POST /api/projects/{id}/restricted` | Update project restricted-entity list (audited) |
+| `GET`, `POST /api/projects/{id}/tasks` | List or create tasks |
+| `GET /api/projects/{id}/metrics`, `/series` | Cost attribution, confirmed rates, time series |
+| `GET /api/projects/{id}/events` | Append-only audit log (`limit`, `kind`, `task`, `after`) |
+| `GET /api/projects/{id}/agents` | Sessions with clearance, max label, and taint |
+| `GET /api/projects/{id}/memory` | Project institutional memory |
+| `GET`, `POST /api/projects/{id}/messages` | Read channels or post operator directive |
+| `GET /api/projects/{id}/outbox` | Approved external outbox ledger |
+| `GET /api/projects/{id}/spawns` | Manager spawn request governance log |
+| `GET /api/tasks/{id}` | Task detail, subtasks, dependencies, and timeline |
+| `POST /api/tasks/{id}/decide`, `/resolve`, `/cancel` | Human decisions, escalation triage, cancellation |
+| `GET /api/approvals`, `POST /api/approvals/{id}` | List and approve/reject held tool calls |
+| `GET /api/samples`, `POST /api/samples/{task}` | List and decide reviewer spot checks |
+| `GET /api/agents/{id}/steps`, `POST /api/agents/{id}/stop` | Step-by-step durable replay and graceful stop |
+
+---
+
+## Security & compliance model
+
+Policy is enforced in Rust gateways and Postgres triggers, never delegated to prompt instructions:
+
+- **Least privilege & MCP mediation:** Each role sees only its allowlisted tools. External MCP servers (`CADRE_MCP_CONFIG`) register as `mcp__<server>__<tool>` and pass through the exact same policy, restricted-entity, taint, label, and audit checks (see [`crates/cadre-gateway/src/mcp.rs`](crates/cadre-gateway/src/mcp.rs)).
+- **Monotonic data classification (`public` → `internal` → `confidential` → `restricted`):** Tasks, memory, messages, events, and agent sessions carry labels. Reading higher-classified content — including via initial briefs and handoffs — monotonically raises the session's label, and all subsequent writes inherit that label.
+- **Untrusted-input taint & egress lockout:** `fetch_url`, untrusted MCP tools, and tainted memory (including memory injected into a task brief) wrap content in `<untrusted>` tags and permanently taint the session. Tainted sessions are blocked in code from invoking external egress tools.
+- **Restricted-entity screening:** Every external, web, and MCP tool argument is screened case-insensitively against the project's restricted list; matches are blocked immediately and audited at `restricted` classification.
+- **Hardened egress & workspace sandboxing:**
+  - `fetch_url` validates URLs via strict `url::Url` parsing (`https` only, rejects embedded userinfo/credentials and raw IP literals, exact/subdomain allowlist matching) and re-validates every HTTP redirect hop (max 5).
+  - Workspace path resolution canonicalizes the root and deepest existing ancestor, blocking both traversal (`..`) and symlink write escapes outside the task worktree.
+  - Docker sandboxes run each session with `--network=none`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, capped memory/CPU/PIDs, and non-root ownership. (macOS local development fallback uses `sandbox-exec` with no network and workspace-only writes.)
+- **Human approval gates (fail-closed):** External sends and high-risk tools pause in `awaiting_approval`. Timeouts never auto-approve — they escalate to a human. Approved external sends write to the `outbox` table for downstream delivery adapters.
+- **Nested transactional budgets:** Spend rolls up atomically from subtask → parent → project in one transaction before every model call. Agents receive a wrap-up nudge at 80% and tasks escalate at 100%.
+- **Append-only audit trail:** A Postgres trigger blocks `UPDATE`, `DELETE`, and `TRUNCATE` on the `events` table.
+- **Reviewer calibration:** Projects randomly sample accepted tasks (`sample_rate`, default 10%) for human spot checks and report **cost per confirmed accepted task**, preventing lenient reviewers from gaming metrics.
+
+---
+
+## Using real Claude models
+
+Set `ANTHROPIC_API_KEY` to switch from the mock provider to the Anthropic Messages API (`anthropic-version: 2026-10-21`). Override explicitly with `CADRE_MODEL=anthropic|mock`. Start with a small project budget cap when testing live runs.
+
+```bash
+export ANTHROPIC_API_KEY=sk-ant-...
+./target/release/cadre demo --real
+```
+
+The model gateway supports prompt caching on system prompts and conversation prefixes, per-role reasoning effort (`output_config.effort`) with round-tripped thinking blocks, optional refusal fallbacks (`CADRE_REFUSAL_FALLBACK=1`), retry with backoff honoring `retry-after`, pre-call nested budget enforcement, and micro-dollar cost metering. Pricing tables live in [`crates/cadre-gateway/src/model/mod.rs`](crates/cadre-gateway/src/model/mod.rs).
+
+---
+
+## Configuration
+
+| Variable | Default | Description |
+| --- | --- | --- |
+| `DATABASE_URL` | `postgres://cadre:cadre@localhost:5432/cadre` | Postgres connection string |
+| `CADRE_DATA_DIR` | `./.cadre` | Task worktrees and local runtime state |
+| `CADRE_BIND` | `127.0.0.1:7878` | Control Room bind address |
+| `CADRE_API_TOKEN` | none | Require `Authorization: Bearer <token>` on `/api/*` |
+| `CADRE_MODEL` | `anthropic` if key set, else `mock` | Model provider (`anthropic` or `mock`) |
+| `ANTHROPIC_API_KEY` | none | Anthropic API key |
+| `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Anthropic Messages API base URL |
+| `CADRE_REFUSAL_FALLBACK` | `1` | Enable server-side refusal fallback header |
+| `CADRE_MODEL_CONCURRENCY` | `256` | Max concurrent in-flight calls per model |
+| `CADRE_MOCK_LATENCY_MS` | `50` | Simulated latency for the mock provider |
+| `CADRE_SANDBOX` | `auto` | `docker`, `local`, or `auto` |
+| `CADRE_SANDBOX_IMAGE` | `alpine:3.20` | Container image for Docker sandboxes |
+| `CADRE_SANDBOX_MEMORY` | `1g` | Memory cap per container |
+| `CADRE_SANDBOX_CPUS` | `1` | CPU cap per container |
+| `CADRE_MAX_AGENTS` | `200` | Global concurrent agent cap per process |
+| `CADRE_ROLES` | built-in | Path to custom role config JSON |
+| `CADRE_MCP_CONFIG` | none | Path to MCP server config JSON |
+| `CADRE_FETCH_ALLOWLIST` | none | Comma-separated HTTPS host allowlist for `fetch_url` |
+| `CADRE_APPROVAL_TTL_SECS` | `86400` | Approval timeout before task escalates |
+| `CADRE_OPERATOR` | `$USER` | Default CLI operator name for audit logs |
+| `CADRE_TEST_ADMIN_URL` | `postgres://cadre:cadre@localhost:5432/postgres` | Postgres admin URL for integration test DBs |
+
+---
+
+## Code layout
+
+| Crate | Responsibility |
+| --- | --- |
+| [`crates/cadre-core`](crates/cadre-core) | Domain types: tasks/states, classifications, roles, micro-dollar accounting, model wire types, `ModelProvider` trait |
+| [`crates/cadre-store`](crates/cadre-store) | Postgres persistence: task board, append-only event log, durable steps, memory, channels, outbox, approvals, spawns, spot checks, metrics, migrations |
+| [`crates/cadre-gateway`](crates/cadre-gateway) | Model gateway (Anthropic HTTP & mock), tool gateway & built-in tools, MCP client, Docker/local sandboxes, git worktrees |
+| [`crates/cadre-agent`](crates/cadre-agent) | Durable agent loop, briefs & handoffs, orchestrator, automated check runner, serialized merge queue, approval executor |
+| [`crates/cadre`](crates/cadre) | CLI binary, Control Room Axum server & embedded UI, demo scenarios, eval runner, load tester |
+
+---
+
+## Development & load testing
+
+### Running tests
+
+Integration tests spin up isolated throwaway databases against real Postgres and clean them up automatically:
+
+```bash
+docker compose up -d
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Test coverage includes exclusive claims under contention, lease expiry, append-only audit triggers, nested budgets, full manager/worker/reviewer flows, review rework, human approvals & outbox, taint propagation (both runtime and via initial briefs), restricted-entity blocking, SSRF & redirect validation, symlink write-escape prevention, constant-time bearer auth, crash recovery/replay, and the git merge queue.
+
+Set `CADRE_TEST_DOCKER=1` to also run the live Docker isolation tests.
+
+### Load testing
+
+`cadre loadtest` benchmarks the orchestrator, database contention, and model gateway concurrency using mock agents and a no-op sandbox (debug build on Apple Silicon + local Postgres):
+
+| Agents | Tasks | Mock latency | Elapsed | Throughput |
+| --- | --- | --- | --- | --- |
+| 1,000 | 3,000 | 300 ms | 29 s | 103 tasks/s · 517 model calls/s |
+| 5,000 | 10,000 | 2 s | 399 s | 25 tasks/s · 126 model calls/s |
+
+The 5,000-agent run is bounded by the default 256 in-flight model-call semaphore (`256 / 2s = 128 calls/s`), confirming Postgres and the orchestrator loop are not the bottleneck.
+
+---
+
+## Status & roadmap
+
+**Built and verified:**
+- Core task board, durable agent loop, context handoffs, and crash replay in Postgres
+- Manager / worker / reviewer roles with automatic model escalation and spawn governance
+- Model gateway (Anthropic Messages API client + mock provider), Tool gateway, MCP client, Docker & macOS sandboxes, and git worktree merge queue
+- Security & compliance controls: monotonic labels, brief/runtime taint lockouts, restricted-entity screening, hardened `fetch_url` SSRF + redirect filtering, ancestor-canonicalized workspace isolation, nested budgets, human approval gates, spot-check calibration, and append-only audit log
+- Institutional Control Room web UI, full JSON API, CLI, eval runner, and 5,000-agent mock load test
+
+**Planned (see [docs/architecture.md](docs/architecture.md)):**
+- Live end-to-end verification and benchmark run against the production Anthropic API (request serialization and gateway logic are unit-tested; no live paid API run has been recorded in this repo yet)
+- Bedrock and Vertex AI `ModelProvider` implementations
+- Warm sandbox pools, gVisor / Firecracker runtime options, and external WORM audit log sinks
+- Semantic vector search for institutional memory, SSO / multi-tenancy, and outbox delivery adapters (Slack, email, webhooks)
+
+---
+
+## License
+
+MIT License — see [LICENSE](LICENSE).
+
+*`cadre` is an independent open-source project and is not affiliated with or endorsed by any investment firm or model provider.*

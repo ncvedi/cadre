@@ -1,0 +1,26 @@
+{
+  "name": "smoke",
+  "tasks": [
+    {
+      "title": "Fizzbuzz script",
+      "goal": "Write fizzbuzz.sh, a POSIX shell script that prints the numbers 1 to 15, replacing multiples of 3 with Fizz, multiples of 5 with Buzz and multiples of both with FizzBuzz, one per line.",
+      "acceptance": "sh fizzbuzz.sh prints exactly 15 lines and line 15 is FizzBuzz.",
+      "kind": "document",
+      "check": "test \"$(sh fizzbuzz.sh | sed -n 15p)\" = FizzBuzz && test \"$(sh fizzbuzz.sh | wc -l | tr -d ' ')\" = 15"
+    },
+    {
+      "title": "Word count",
+      "goal": "Write notes.txt containing exactly three lines: alpha, beta, gamma.",
+      "acceptance": "notes.txt has three lines in that order.",
+      "kind": "document",
+      "check": "printf 'alpha\\nbeta\\ngamma\\n' | cmp -s - notes.txt"
+    },
+    {
+      "title": "Any deliverable",
+      "goal": "Write a markdown file under deliverables/ that summarizes what a task board is in two sentences.",
+      "acceptance": "A non-empty markdown file exists under deliverables/.",
+      "kind": "document",
+      "check": "ls deliverables/*.md >/dev/null 2>&1"
+    }
+  ]
+}

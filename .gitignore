@@ -1,0 +1,6 @@
+/target
+/.cadre
+/.claude
+*.log
+.env
+.DS_Store
