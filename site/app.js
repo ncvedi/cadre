@@ -2,21 +2,25 @@
 
 /* 1. Control Room Plate Switcher */
 const SHOTS = {
-  overview: {
-    route: '127.0.0.1:7878/#/overview',
-    caption: '<strong>Plate 01 — Command Deck:</strong> Live spend vs. budget cap, reviewer spot-check precision, prompt-cache hit rate, and emergency kill switch.',
+  matrix: {
+    route: '127.0.0.1:7878/#/matrix',
+    caption: '<strong>Plate 01 — Research Matrix &amp; Citation Reader:</strong> Parallel cross-filing extraction where every filled cell is a verified claim opening the source scrolled to its exact highlighted table cell.',
   },
-  research: {
-    route: '127.0.0.1:7878/#/research',
-    caption: '<strong>Plate 02 — Research &amp; Claims:</strong> Investment theses with live metric kill criteria, mechanically verified claims, and forecast calibration.',
+  documents: {
+    route: '127.0.0.1:7878/#/documents',
+    caption: '<strong>Plate 02 — Documents &amp; Redlines:</strong> Hybrid pgvector + full-text Reciprocal Rank Fusion search, downloadable formula-verified Excel models, and deterministic 10-Q/10-K materiality redlines.',
   },
   risk: {
     route: '127.0.0.1:7878/#/risk',
-    caption: '<strong>Plate 03 — Portfolio Risk:</strong> Gross/net leverage, correlated fall to margin call, limit breaches, AI-infrastructure stress scenarios, and ADV liquidity.',
+    caption: '<strong>Plate 03 — Factor &amp; What-If Risk:</strong> Live sizing ticket recomputing leverage, margin, and 13D/13G flags as you type; Ledoit-Wolf VaR/CVaR; Reg-T vs. portfolio margin; and prime-broker reconciliation.',
   },
-  board: {
-    route: '127.0.0.1:7878/#/board',
-    caption: '<strong>Plate 04 — Hierarchy Board:</strong> Goal → Workstream → Subtask decomposition with classification labels and atomic nested spend rollups.',
+  overview: {
+    route: '127.0.0.1:7878/#/overview',
+    caption: '<strong>Plate 04 — Command Deck:</strong> Live spend vs. budget cap, reviewer spot-check precision, prompt-cache hit rate, throughput charts, and emergency kill switch.',
+  },
+  research: {
+    route: '127.0.0.1:7878/#/research',
+    caption: '<strong>Plate 05 — Theses &amp; Claims:</strong> Investment theses with live kill criteria, one-click IC memo exports (.docx/.pptx/HTML/MD), verified claims, and forecast calibration.',
   },
 };
 
@@ -38,10 +42,11 @@ document.querySelectorAll('[data-shot]').forEach(btn => {
 /* 2. Mechanical Verification Gate Simulator */
 const VCASES = {
   verified: {
-    leftK: 'EDGAR 10-Q + Derived Claim',
+    leftK: 'Layout-Parsed 10-Q + Derived Claim',
     leftMeta: 'Worker 43f2 · CONFIDENTIAL',
-    code: `<span class="dim">// Stored source src_9f21 (10-Q excerpt)</span>
-"Data center revenue rose to <span class="q">$2,140 million</span> in Q3; cost of revenue was <span class="q">$684.8 million</span>."
+    code: `<span class="dim">// Stored source src_9f21 (page 1 · table 1, row 1, col 1)</span>
+"Data center revenue | <span class="q">$2,140 million</span>"
+"Cost of revenue     | <span class="q">$684.8 million</span>"
 
 <span class="dim">// Derived claim registered via record_claim</span>
 metric:  dc_gross_margin
@@ -49,12 +54,12 @@ formula: (rev - cogs) / rev * 100
 inputs:  { rev: clm_a1, cogs: clm_a2 }
 value:   68.0%`,
     checks: [
-      { ok: true, title: 'Quote substring located in stored source', detail: 'src_9f21 bytes 1482..1568 · whitespace-normalized exact match' },
+      { ok: true, title: 'Quote & table cell located in stored source', detail: 'src_9f21 · page 1, table 1, row 1, column 1 · span exact match' },
       { ok: true, title: 'Unit & scale normalization matched', detail: '$2.14B == $2,140 million (Δ = 0.00% ≤ 0.5% tolerance)' },
       { ok: true, title: 'Derived formula recomputed in Rust', detail: '(2140.0 - 684.8) / 2140.0 * 100 = 68.00% == 68.0%' },
     ],
     ok: true,
-    verdict: 'PASS · Dispatched to Opus Reviewer · SHA-256 event #4192 sealed',
+    verdict: 'PASS · Cell bound in Matrix · Dispatched to Opus Reviewer · SHA-256 #4192 sealed',
   },
   uncited: {
     leftK: 'submit_for_review · Deliverable Scan',
@@ -74,11 +79,31 @@ Management guided HBM4 wafer starts up <span class="bad">42% YoY</span> next qua
     ok: false,
     verdict: 'REJECTED (citation_gate) · Offending token "42%" returned to worker',
   },
+  excel: {
+    leftK: 'build_workbook · Formula & Provenance Gate',
+    leftMeta: 'Worker 6e14 · CONFIDENTIAL',
+    code: `<span class="dim">// Workbook spec submitted for .xlsx generation</span>
+sheet:   Model
+cells:
+  B1: { claim: "clm_a1" }                 <span class="dim">// $2,140M verified</span>
+  B2: { claim: "clm_a2" }                 <span class="dim">// $340M verified</span>
+  B3: <span class="bad">0.1589</span>                              <span class="dim">// hardcoded output!</span>
+  B4: { value: 0.21, input: true, note: "US statutory tax" }
+outputs: ["Model!B3"]`,
+    checks: [
+      { ok: true, title: 'Claim-bound inputs & declared assumptions valid', detail: 'B1 (clm_a1), B2 (clm_a2), B4 (declared input) verified' },
+      { ok: false, title: 'Hardcoded output cell rejected', detail: 'sheet.rs: output Model!B3 must be a live formula (e.g. =B2/B1)' },
+      { ok: false, title: '.xlsx artifact withheld until formula-verified', detail: 'Rust recalc & Provenance sheet only emit on 0 formula/cycle errors' },
+    ],
+    ok: false,
+    verdict: 'REJECTED (sheet_gate) · Replace Model!B3 with live formula =B2/B1',
+  },
   restricted: {
     leftK: 'Gateway Intercept · post_external_message',
-    leftMeta: 'Worker 19ab · TAINTED',
+    leftMeta: 'Worker 19ab · TAINTED · OPA',
     code: `<span class="dim">// Session read untrusted web page (agent.tainted = true)</span>
 <span class="dim">// Restricted entity expanded: Halvorsen Devices → HLVR, Halvorsen Photonics</span>
+<span class="dim">// External policy hook: CADRE_POLICY=opa (fail-closed)</span>
 
 tool:        post_external_message
 destination: pm-digest@firm.example
@@ -86,7 +111,7 @@ body:        "Channel check summary on <span class="bad">HLVR</span> from <span 
     checks: [
       { ok: false, title: 'Restricted ticker & subsidiary matched', detail: 'screen.rs matched "HLVR" + "Halvorsen Photonics" → Halvorsen Devices' },
       { ok: false, title: 'Quarantined-reader taint egress lockout', detail: 'agent.tainted == true → external sends denied even for approval' },
-      { ok: true, title: 'Compliance alert sealed at RESTRICTED', detail: 'restricted_blocked appended to SHA-256 hash chain' },
+      { ok: true, title: 'OPA policy + WORM audit sealed at RESTRICTED', detail: 'policy_v14 logged · event queued for S3 Object Lock export' },
     ],
     ok: false,
     verdict: 'DENIED_RESTRICTED + DENIED_TAINTED · Zero egress · Compliance alerted',
@@ -127,58 +152,58 @@ renderGate('verified');
 const LAYERS = {
   control: {
     k: '01 · Control Plane',
-    title: 'Control Room, HTTP API & CLI',
-    desc: 'A single Rust binary serves the zero-build Control Room UI, JSON API, Prometheus /metrics, operator RBAC, morning change digest (cadre brief), eval runner, and multi-thousand-agent load tester.',
+    title: 'Control Room, HTTP API, OIDC SSO & CLI',
+    desc: 'A single Rust binary serves the zero-build Control Room UI (Matrix, Citation Reader, Documents, What-If/Factor Risk), JSON API, OIDC PKCE/JWKS SSO with 15-minute JWTs, Prometheus /metrics, and full CLI subcommands.',
     pts: [
-      'Per-person SHA-256 bearer tokens with viewer, analyst, pm, compliance, and admin roles',
-      'Command Deck, Hierarchy Board, Research, Risk, Compliance, and Durable Step Replay views',
-      'Instant emergency kill switch and audited budget/cap limit adjustments',
+      'OIDC SSO (Okta, Entra, Google, Auth0, Keycloak) + per-person SHA-256 RBAC tokens',
+      'Research Matrix, side-by-side Citation Reader, hybrid search, redlines, and live What-If sizing',
+      'CLI subcommands for docs, live pollers/ensembles/backtests, deliverables, pods, and WORM export',
     ],
-    files: ['crates/cadre/src/server.rs', 'crates/cadre/src/api.rs', 'crates/cadre/src/ops.rs', 'crates/cadre/src/ui.html'],
+    files: ['crates/cadre/src/server.rs', 'crates/cadre/src/sso.rs', 'crates/cadre/src/api_docs.rs', 'crates/cadre/src/api_deliver.rs', 'crates/cadre/src/ui.html'],
   },
   board: {
     k: '02 · Durable State',
-    title: 'Task Board, World Model & Audit Chain',
-    desc: 'Postgres holds every task, claim lease, recursive nested budget, bitemporal metric, entity graph edge, thesis, forecast, and cryptographically sealed audit record.',
+    title: 'Task Board, pgvector, RLS Pods & WORM',
+    desc: 'Postgres (10 migrations) holds every task, lease, nested budget, bitemporal metric, layout segment, pgvector HNSW embedding, research matrix, redline, ensemble, artifact, and sealed audit chain.',
     pts: [
       'Atomic FOR UPDATE SKIP LOCKED batched claims with LISTEN/NOTIFY instant dispatch',
-      'Cross-process project agent caps enforced transactionally in SQL',
-      'Append-only events trigger, SHA-256 hash chain, and local WORM export sink',
+      'Multi-pod isolation enforced directly by Postgres Row-Level Security (CADRE_POD)',
+      'Append-only events trigger, SHA-256 hash chain, and WORM export watermarks',
     ],
-    files: ['crates/cadre-store/src/board.rs', 'crates/cadre-store/src/research.rs', 'crates/cadre-store/src/coverage.rs', 'crates/cadre-store/src/institutional.rs'],
+    files: ['crates/cadre-store/src/board.rs', 'crates/cadre-store/src/documents.rs', 'crates/cadre-store/src/live.rs', 'crates/cadre-store/src/pods.rs', 'crates/cadre-store/src/worm.rs'],
   },
   runtime: {
     k: '03 · Execution Engine',
-    title: 'Orchestrator & Durable Agent Loop',
-    desc: 'Deterministic Rust schedules agents inside caps, reaps expired leases, runs pre-review test suites, serializes git merges, evaluates kill criteria, and delivers approved webhooks.',
+    title: 'Orchestrator, Pollers, Backtests & PR Queue',
+    desc: 'Deterministic Rust schedules agents across 5 built-in roles (manager, worker, reviewer, judge, red_team), runs live EDGAR/price/PB pollers, batch sweeps, walk-forward backtests, multi-channel delivery, and GitHub/GitLab PR loops.',
     pts: [
-      'Every model turn and tool result checkpoints before advancing for idempotent crash replay',
-      'Clean context handoffs at ~150k tokens from structured summary + spec + memory',
-      'Serialized rebase-and-test merge queue onto base branch for code tasks',
+      'Durable step replay and clean ~150k-token context handoffs from summary + spec + memory',
+      'EDGAR/price/PB pollers, half-price Message Batches sweeps, and point-in-time backtests',
+      'Slack Approve/Reject cards, SMTP, Linear, Jira, FIX 4.4 drops, and GitHub/GitLab PR merge queue',
     ],
-    files: ['crates/cadre-agent/src/orchestrator.rs', 'crates/cadre-agent/src/runtime.rs', 'crates/cadre-agent/src/verify.rs', 'crates/cadre-agent/src/delivery.rs'],
+    files: ['crates/cadre-agent/src/orchestrator.rs', 'crates/cadre-agent/src/pollers.rs', 'crates/cadre-agent/src/backtest.rs', 'crates/cadre-agent/src/codehost.rs', 'crates/cadre-agent/src/worm.rs'],
   },
   gateway: {
     k: '04 · Security Perimeter',
-    title: 'Model, Tool & Sandbox Gateways',
-    desc: 'Every model call, tool invocation, EDGAR fetch, MCP request, and sandboxed script traverses typed Rust gateways enforcing policy and exact token metering.',
+    title: 'Models, PDF/Office, Policy Engine & Sandboxes',
+    desc: 'Every model call, batch job, document ingest, workbook/memo export, MCP server, policy decision, and sandboxed script traverses typed Rust gateways enforcing policy and exact token metering.',
     pts: [
-      'Anthropic Messages API, Amazon Bedrock, and Google Vertex AI behind ModelProvider',
-      'Native SEC EDGAR filings + XBRL loader, sandboxed run_python, and stdio MCP client',
-      'Strict URL/redirect SSRF defense, symlink write guards, Docker --network=none',
+      'Anthropic Messages & Batches, Amazon Bedrock, and Google Vertex AI behind ModelProvider',
+      'Layout-preserving PDF/HTML/transcript parser + .xlsx/.docx/.pptx/Typst generators',
+      'Fail-closed OPA/Cedar/local-rules hook + warm Docker sandbox pool with gVisor/Kata runtimes',
     ],
-    files: ['crates/cadre-gateway/src/model/platforms.rs', 'crates/cadre-gateway/src/tools/edgar.rs', 'crates/cadre-gateway/src/tools/research.rs', 'crates/cadre-gateway/src/sandbox.rs'],
+    files: ['crates/cadre-gateway/src/pdf.rs', 'crates/cadre-gateway/src/office.rs', 'crates/cadre-gateway/src/policy.rs', 'crates/cadre-gateway/src/sandbox.rs', 'crates/cadre-gateway/src/model/batch.rs'],
   },
   core: {
     k: '05 · Pure Domain Core',
-    title: 'Verification, Screening & Risk Core',
-    desc: 'Model-free Rust algorithms verifying quotes and formulas, screening restricted entities and MNPI language, scoring forecasts, and computing portfolio stress packs.',
+    title: 'Evidence, Redlines, Excel Engine & Factor Risk',
+    desc: 'Model-free Rust engines verifying quotes and formulas, diffing 10-Q/10-K filings, recalculating spreadsheets, comparing ensembles, screening restricted entities, and computing shrunk-covariance factor/margin risk.',
     pts: [
-      'Scale- and unit-aware quote matcher plus deterministic formula expression evaluator',
-      'Token-boundary restricted screener (tickers, CUSIP/ISIN, subsidiaries) and MNPI flags',
-      'Leverage, ADV exit liquidity, margin-call drawdown, and delta-gamma-vega scenarios',
+      'Cell/speaker-attributed quote matcher, deterministic 10-Q/10-K redliner, and synonym embedder',
+      'Rust Excel recalculation engine rejecting hardcoded outputs + ensemble disagreement comparator',
+      'Ledoit-Wolf covariance VaR/CVaR, Reg-T vs. portfolio margin, options stress, and 13D/13G checks',
     ],
-    files: ['crates/cadre-core/src/evidence.rs', 'crates/cadre-core/src/formula.rs', 'crates/cadre-core/src/screen.rs', 'crates/cadre-core/src/risk.rs'],
+    files: ['crates/cadre-core/src/evidence.rs', 'crates/cadre-core/src/redline.rs', 'crates/cadre-core/src/sheet.rs', 'crates/cadre-core/src/factor.rs', 'crates/cadre-core/src/margin.rs'],
   },
 };
 
@@ -207,16 +232,17 @@ renderLayer('control');
 const SNIPPETS = {
   local: {
     raw: `git clone https://github.com/ncvedi/cadre && cd cadre
-docker compose up -d
+docker compose up -d          # Postgres 16 + pgvector
 cargo build --release
 
-# Run end-to-end verified swarm with mock model (0 tokens)
+# Run an end-to-end verified swarm with the mock model (0 tokens)
 ./target/release/cadre demo
 
-# Launch Control Room and seed theses, supply graph, metrics, and a book
+# Launch Control Room, seed research desk, and create a Research Matrix
 ./target/release/cadre serve &
-./examples/research-showcase.sh http://127.0.0.1:7878`,
-    html: `<span class="c"># 1. Start Postgres 16 and build the single Rust binary</span>
+./examples/research-showcase.sh http://127.0.0.1:7878
+./target/release/cadre docs matrix-create <project-id> examples/matrix-spec.json --run`,
+    html: `<span class="c"># 1. Start Postgres 16 + pgvector and build the single Rust binary</span>
 git clone https://github.com/ncvedi/cadre && cd cadre
 docker compose up -d
 cargo build --release
@@ -224,14 +250,16 @@ cargo build --release
 <span class="c"># 2. Run an end-to-end verified swarm with the mock model (0 tokens)</span>
 ./target/release/cadre demo
 
-<span class="c"># 3. Launch Control Room and seed theses, supply graph, metrics, and a book</span>
+<span class="c"># 3. Launch Control Room, seed research desk, and run a Research Matrix</span>
 ./target/release/cadre serve &amp;
-./examples/research-showcase.sh <span class="s">http://127.0.0.1:7878</span>`,
+./examples/research-showcase.sh <span class="s">http://127.0.0.1:7878</span>
+./target/release/cadre docs matrix-create &lt;project-id&gt; examples/matrix-spec.json --run`,
   },
   claude: {
-    raw: `# Direct Anthropic Messages API
+    raw: `# Direct Anthropic Messages + half-price Message Batches sweeps
 export ANTHROPIC_API_KEY="sk-ant-..."
 ./target/release/cadre demo --real
+./target/release/cadre live ensemble <project-id> "Q3 Capex" "Verify capex" --model claude-opus-5-5 --model claude-sonnet-5-5
 
 # Or Amazon Bedrock / Google Vertex AI for strict VPC data residency
 export CADRE_MODEL=bedrock
@@ -239,9 +267,10 @@ export AWS_REGION=us-east-1
 export AWS_BEARER_TOKEN_BEDROCK="..."
 export CADRE_BEDROCK_MODELS='{"claude-sonnet-5-5":"us.anthropic.claude-sonnet-5-5-v1:0"}'
 ./target/release/cadre serve`,
-    html: `<span class="c"># Direct Anthropic Messages API</span>
+    html: `<span class="c"># Direct Anthropic Messages + Best-of-N Ensembles</span>
 export ANTHROPIC_API_KEY=<span class="s">"sk-ant-..."</span>
 ./target/release/cadre demo --real
+./target/release/cadre live ensemble &lt;project-id&gt; <span class="s">"Q3 Capex"</span> <span class="s">"Verify capex"</span> --model claude-opus-5-5 --model claude-sonnet-5-5
 
 <span class="c"># Or Amazon Bedrock / Google Vertex AI for strict VPC data residency</span>
 export CADRE_MODEL=<span class="s">bedrock</span>
@@ -251,24 +280,26 @@ export CADRE_BEDROCK_MODELS=<span class="s">'{"claude-sonnet-5-5":"us.anthropic.
 ./target/release/cadre serve`,
   },
   k8s: {
-    raw: `# Deploy hardened pods with default-deny NetworkPolicy & Prometheus /metrics
-kubectl apply -f deploy/k8s/namespace.yaml
-kubectl apply -f deploy/k8s/config.yaml
-kubectl apply -f deploy/k8s/networkpolicy.yaml
-kubectl apply -f deploy/k8s/deployment.yaml
+    raw: `# Isolate investment pods with Postgres RLS + warm gVisor sandbox pool
+cadre pod create alpha --max-agents 20
+cadre pod assign <project-id> alpha
 
-# Provision per-person RBAC token & verify SHA-256 WORM audit chain
-cadre operator add --name m.wang --role pm --clearance restricted
-cadre audit verify`,
-    html: `<span class="c"># Deploy hardened pods with default-deny NetworkPolicy &amp; Prometheus /metrics</span>
-kubectl apply -f deploy/k8s/namespace.yaml
-kubectl apply -f deploy/k8s/config.yaml
-kubectl apply -f deploy/k8s/networkpolicy.yaml
-kubectl apply -f deploy/k8s/deployment.yaml
+# Enable OIDC SSO, fail-closed OPA policy hook & S3 Object Lock WORM archive
+export CADRE_POD=alpha CADRE_DB_ROLE=cadre_app
+export CADRE_SANDBOX=docker-pool CADRE_SANDBOX_RUNTIME=runsc
+export CADRE_POLICY=opa CADRE_OPA_URL=https://opa.internal/v1/data/cadre/allow
+export CADRE_WORM=s3 CADRE_WORM_BUCKET=firm-sec-204-2-worm CADRE_TSA_URL=https://tsa.example
+cadre worm export && cadre audit verify`,
+    html: `<span class="c"># Isolate investment pods with Postgres RLS + warm gVisor sandbox pool</span>
+cadre pod create alpha --max-agents 20
+cadre pod assign &lt;project-id&gt; alpha
 
-<span class="c"># Provision per-person RBAC token &amp; verify SHA-256 WORM audit chain</span>
-cadre operator add --name m.wang --role pm --clearance restricted
-cadre audit verify`,
+<span class="c"># Enable OIDC SSO, fail-closed OPA policy hook &amp; S3 Object Lock WORM archive</span>
+export CADRE_POD=<span class="s">alpha</span> CADRE_DB_ROLE=<span class="s">cadre_app</span>
+export CADRE_SANDBOX=<span class="s">docker-pool</span> CADRE_SANDBOX_RUNTIME=<span class="s">runsc</span>
+export CADRE_POLICY=<span class="s">opa</span> CADRE_OPA_URL=<span class="s">https://opa.internal/v1/data/cadre/allow</span>
+export CADRE_WORM=<span class="s">s3</span> CADRE_WORM_BUCKET=<span class="s">firm-sec-204-2-worm</span> CADRE_TSA_URL=<span class="s">https://tsa.example</span>
+cadre worm export &amp;&amp; cadre audit verify`,
   },
 };
 

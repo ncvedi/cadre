@@ -18,9 +18,16 @@ This guide covers the parts of Cadre built for a thesis-driven investment team: 
 
 ### Claim verification (no model involved)
 
-- **Quoted claims.** The quote must appear in the stored source, after whitespace and typographic punctuation are normalized, and be at least 8 characters long. If the claim has a value, that value must appear in the quote. The check allows for how figures are written: units, thousands, millions or billions ("in millions" tables), scale words (`$2.1 billion`, `3.5bn`), percentages and fractions (`57.3%` supports `0.573`), accounting negatives (`(12.0)`), and rounding to the precision written.
+- **Quoted claims.** The quote must appear in the stored source, after whitespace and typographic punctuation are normalized, and be at least 8 characters long. If the claim has a value, that value must appear in the quote. The check allows for how figures are written: units, thousands, millions or billions ("in millions" tables), scale words (`$2.1 billion`, `3.5bn`), percentages and fractions (`57.3%` supports `0.573`), accounting negatives (`(12.0)`), and rounding to the precision written. Layout-preserving ingestion records the exact **page, table/row/column cell, or transcript speaker turn** so clicking any claim opens the highlighted source in the side-by-side Citation Reader.
 - **Derived claims.** Every input must be a verified claim. The formula (`+ - * / ^`, parentheses, `abs min max sqrt ln log10 exp round`) is recomputed in Rust and must match the stated value within 0.5%. If no value is stated, the computed one is stored.
 - **What a verified claim feeds.** A verified claim with an entity, metric, period end and value also lands in the metric store, dated by its source's publication time.
+
+### Layout ingestion, hybrid search, redlines & the research matrix
+
+- **Layout-preserving PDF, HTML & transcript ingestion:** Preserves page numbers, bounding boxes, table cell coordinates (`table`, `row`, `column`), footnotes, and speaker turns (role + prepared remarks vs. Q&A).
+- **Hybrid retrieval (`pgvector` + FTS):** Fuses Postgres full-text ranking with embedding similarity via Reciprocal Rank Fusion (`cadre-hash-v2` offline canonical finance embedder or neural Voyage via `CADRE_EMBEDDER=voyage`), using `pgvector` HNSW indexes when installed or exact cosine fallback.
+- **Filing redlines:** Aligns consecutive 10-Q/10-K filings item-by-item, ignores routine year roll-forwards, scores materiality (new risk factors, material weakness, export controls, concentration shifts), and emits `filing_redline` signals automatically.
+- **Research matrix (`#/matrix`) & side-by-side citation reader:** Fans out one worker task per `(row, column)` cell; every filled cell stores a mechanically verified `claim_id` clicking straight to the highlighted source passage. See [Phases 5–8 Guide](phases-5-8.md#phase-5-document-intelligence).
 
 ### Citation gating
 
@@ -97,11 +104,17 @@ A Postgres `NOTIFY` on board changes wakes the orchestrator at once; the polling
 - newly verified figures;
 - finished and escalated work, and pending approvals.
 
-### Delivery
+### Built-in pollers & multi-channel delivery
 
-`CADRE_OUTBOX_WEBHOOKS` maps outbox destinations to webhooks. Bodies are Slack-compatible `{"text": ...}`. Delivery retries with backoff. Two items are never posted to a webhook:
-- anything labeled above `CADRE_OUTBOX_MAX_LABEL` (default `confidential`);
-- orders (`oms`) unless that destination has its own explicit route.
+- **Pollers (`CADRE_POLL_SECS`):** Built-in EDGAR poller (`8-K`, `10-Q`, `10-K`, `SC 13D/13G`, `Form 4` with silent first-sight baseline and optional `CADRE_EDGAR_AUTOFETCH=1` auto-redlining), price/volume feed poller (`price_move` / `volume_spike`), and prime-broker drop folder reconciler (`CADRE_PB_DROP_DIR`).
+- **Delivery adapters (`CADRE_OUTBOX_WEBHOOKS`):** Route outbox items to interactive **Slack approval cards** (with signed `POST /slack/interactions` Approve/Reject buttons), **SMTP** email briefs, **Linear**, **Jira**, **FIX 4.4** `NewOrderSingle` staging files, or standard webhooks. Anything labeled above `CADRE_OUTBOX_MAX_LABEL` (default `confidential`) or unrouted `oms` orders are never posted.
+
+### Ensembles, red team, batch sweeps & walk-forward backtests
+
+- **Best-of-N ensembles + Judge:** Spawn N independent workers (optionally on different models/variants) and route them to a `judge` role with a mechanical `ensemble_report` listing every numeric agreement and disagreement.
+- **Automated Red Team (`red_team` role):** Opens automatically on confident theses (`CADRE_RED_TEAM_MIN_CONFIDENCE`), pending trade proposals, and high-stakes analyses; scored strictly on verified contradicting claims and distinct sources.
+- **Message Batches sweeps:** Run half-price extraction over large filing sets via Anthropic Message Batches; every returned number passes mechanical quote verification before touching the metric store.
+- **Walk-forward backtests & harness diagnostics:** Step quarter-by-quarter over point-in-time bitemporal history (with live tools refused for agent-mode backtests), score against first-published prints (MAPE, coverage, Brier, Sharpe), tag session failure modes (`cadre live taxonomy`), and A/B diff eval reports (`cadre live compare`). See [Phases 5–8 Guide](phases-5-8.md#phase-6-live-data-test-time-compute--harness-engineering).
 
 ---
 
@@ -168,3 +181,17 @@ This is a deliberately transparent first-order model. Calibrate the rates to you
 - compliance flags: the restricted list (which blocks the trade outright), the 5% ownership threshold for 13D/13G (from shares outstanding in the metric store), and the linked thesis's status.
 
 It then files an approval carrying all of that. Only an approved request runs `execute_position`, which writes the order to the outbox for the OMS adapter a person operates. No role can call `execute_position` directly.
+
+### Interactive what-if sizing, factor risk, margin & prime-broker reconciliation
+
+On the **Risk** view (`#/risk`) and via `cadre deliver`:
+- **What-if sizing:** Edit target quantities or add a ticker and recompute leverage, margin excess/utilisation, fall-to-margin-call, exit liquidity, worst scenario, breaches, and 13D/13G proximity as you type (`POST /api/books/{name}/whatif`).
+- **Factor & covariance risk:** Ledoit-Wolf shrunk covariance from `close_price` history, parametric & historical VaR/CVaR (95%/99%), market + theme factor decomposition, per-position betas/risk shares, correlation clusters, and crowding overlap (`GET /api/books/{name}/factor-risk`).
+- **Reg-T vs. portfolio margin & PB reconciliation:** Side-by-side Reg-T and delta-gamma portfolio margin with liquidity/concentration haircuts (`GET /api/books/{name}/margin`), plus automated prime-broker CSV reconciliation surfacing quantity/price/missing breaks (`POST /api/books/{name}/recon`).
+
+---
+
+## 6. Institutional deliverables
+
+- **Formula-verified Excel (`.xlsx`):** `build_workbook` rejects hardcoded outputs and requires every input to bind to a verified `claim_id` or declared assumption, recalculates all formulas in Rust with cycle/error checks, and embeds a **Provenance** sheet.
+- **IC memos & tear sheets:** One-click export of any thesis (with kill criteria, verified evidence, clickable Control Room citation deep-links, red-team findings, forecasts, and book risk) to **HTML**, **Markdown**, **`.docx`**, **`.pptx`**, or **Typst**. See [Phases 5–8 Guide](phases-5-8.md#phase-7-deliverables-risk--engineering-loops).

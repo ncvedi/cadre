@@ -6,6 +6,8 @@
 
 ![cadre Control Room — Command Deck Overview](screenshots/overview.png)
 
+![cadre Control Room — Research Matrix & Side-by-Side Citation Reader](screenshots/matrix.png)
+
 ## Documentation Index
 
 | Guide | Audience | What you'll find |
@@ -17,6 +19,7 @@
 | [**Research, Coverage & Decisions**](research-and-decisions.md) | Research & Investment Teams | Entities and the supply-chain graph, sources, mechanically verified claims, the bitemporal metric store, EDGAR XBRL, triggers, theses with kill criteria, forecasts and calibration, the portfolio risk engine, and position proposals |
 | [**Operations**](operations.md) | Platform & Compliance | Compose and Kubernetes deployment, Bedrock/Vertex providers, operators and roles, wall crossings, the hash-chained audit log and WORM sink, metrics, backup and recovery |
 | [**Product & Harness Roadmap**](roadmap.md) | Contributors & CTOs | Competitor-benchmarked Phases 5–8 (Research Matrix, PDF/pgvector, live EDGAR pollers, Best-of-N & red-team debate, Batch API, `.xlsx` verification, factor risk, SSO/S3 WORM) and Harness Engineering |
+| [**Phases 5–8: Guide & Reference**](phases-5-8.md) | Everyone | Document intelligence (layout ingestion, hybrid search, redlines, research matrix, citation reader), live pollers, ensembles and red team, batches, backtests, verified workbooks and memos, what-if and factor risk, margin and recon, delivery adapters and PRs, SSO, WORM export, pods, sandbox pool, policy engine, and known limits |
 | [**Control Room API, CLI & Config**](api-and-cli.md) | Operators & Integrators | Full HTTP JSON API reference with curl examples, CLI command & flag reference, authentication (`CADRE_API_TOKEN`), and environment variable reference |
 
 ---

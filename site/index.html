@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>cadre — Research Operating System for Governed Agent Desks</title>
-<meta name="description" content="Self-hosted Rust and Postgres orchestration for persistent Claude agent swarms: mechanical claim verification, bitemporal metrics, thesis kill-criteria, portfolio risk, and code-enforced MNPI barriers.">
+<meta name="description" content="Self-hosted Rust and Postgres orchestration for persistent Claude agent swarms: cell-level claim verification, research matrix, hybrid pgvector search, filing redlines, formula-verified Excel, factor risk, OIDC SSO, and S3 Object Lock WORM audit.">
 <meta property="og:title" content="cadre — Governed Research OS">
 <meta property="og:description" content="Self-hosted Rust agent orchestration where every number is proved in code and every boundary is enforced in Postgres.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://illyria.app/cadre/">
-<meta property="og:image" content="https://illyria.app/cadre/screenshots/overview.png">
+<meta property="og:image" content="https://illyria.app/cadre/screenshots/matrix.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -36,6 +36,7 @@
       <a href="#capabilities">Capabilities</a>
       <a href="#controls">Controls</a>
       <a href="#architecture">Architecture</a>
+      <a href="./docs/phases-5-8.html">Phases 5–8</a>
       <a href="./docs/">Docs</a>
     </nav>
 
@@ -55,11 +56,11 @@
           <div class="folio"><span class="folio-line"></span><span>Open Source · Rust + Postgres · MIT</span></div>
           <h1>A research operating system <em>where every number is proved.</em></h1>
           <p class="hero-lead">
-            Cadre runs persistent swarms of Claude agents across long-horizon coverage, modeling, and software projects. Managers decompose work, workers execute inside isolated sandboxes, and Rust gateways enforce citations, MNPI barriers, budgets, and audit chains before anything closes.
+            Cadre runs persistent swarms of Claude agents across document intelligence, modeling, live coverage, and software loops. Workers extract cell-cited claims and formula-verified workbooks inside isolated sandboxes, while Rust gateways and Postgres enforce MNPI barriers, RLS pods, OPA/Cedar policies, and SEC 204-2 WORM archives.
           </p>
           <div class="hero-actions">
             <a class="btn btn-forest" href="#quickstart">Deploy locally →</a>
-            <a class="btn btn-rule" href="./docs/architecture.html">Read the architecture</a>
+            <a class="btn btn-rule" href="./docs/phases-5-8.html">Phases 5–8 Guide</a>
             <a class="btn btn-rule" href="https://github.com/ncvedi/cadre" target="_blank" rel="noopener">View on GitHub</a>
           </div>
         </div>
@@ -67,14 +68,14 @@
         <aside class="spec-ledger" aria-label="System specification">
           <div class="spec-head">
             <span>System Specification</span>
-            <span class="spec-status">82 Tests Passing</span>
+            <span class="spec-status">152 Tests Passing</span>
           </div>
-          <div class="spec-row"><span class="spec-k">Runtime</span><span class="spec-v">Single Rust binary + Postgres 16</span></div>
+          <div class="spec-row"><span class="spec-k">Runtime</span><span class="spec-v">Single Rust binary + Postgres 16 (pgvector + RLS)</span></div>
           <div class="spec-row"><span class="spec-k">Throughput</span><span class="spec-v num">5,000 agents · 517 calls/s tested</span></div>
-          <div class="spec-row"><span class="spec-k">Evidence Gate</span><span class="spec-v">Quote match + Rust formula recompute</span></div>
-          <div class="spec-row"><span class="spec-k">World Model</span><span class="spec-v">Bitemporal metrics + SEC XBRL + graph</span></div>
-          <div class="spec-row"><span class="spec-k">Audit Trail</span><span class="spec-v">Append-only PG trigger + SHA-256 WORM</span></div>
-          <div class="spec-row"><span class="spec-k">Residency</span><span class="spec-v">Anthropic · Amazon Bedrock · Vertex AI</span></div>
+          <div class="spec-row"><span class="spec-k">Evidence Gate</span><span class="spec-v">Page/cell quotes · Rust formulas · .xlsx checks</span></div>
+          <div class="spec-row"><span class="spec-k">Intelligence</span><span class="spec-v">Research Matrix · 10-Q redlines · Best-of-N</span></div>
+          <div class="spec-row"><span class="spec-k">Enterprise</span><span class="spec-v">OIDC SSO · OPA/Cedar · S3/GCS WORM + RFC 3161</span></div>
+          <div class="spec-row"><span class="spec-k">Residency</span><span class="spec-v">Anthropic (+ Batches) · Bedrock · Vertex AI</span></div>
         </aside>
       </div>
 
@@ -82,23 +83,25 @@
       <div class="plate-wrap">
         <div class="plate-bar">
           <div class="plate-tabs" role="tablist" aria-label="Control Room plates">
-            <button class="ptab active" role="tab" aria-selected="true" data-shot="overview"><span class="pn">01</span> Command Deck</button>
-            <button class="ptab" role="tab" aria-selected="false" data-shot="research"><span class="pn">02</span> Research &amp; Claims</button>
-            <button class="ptab" role="tab" aria-selected="false" data-shot="risk"><span class="pn">03</span> Portfolio Risk</button>
-            <button class="ptab" role="tab" aria-selected="false" data-shot="board"><span class="pn">04</span> Hierarchy Board</button>
+            <button class="ptab active" role="tab" aria-selected="true" data-shot="matrix"><span class="pn">01</span> Research Matrix</button>
+            <button class="ptab" role="tab" aria-selected="false" data-shot="documents"><span class="pn">02</span> Documents &amp; Redlines</button>
+            <button class="ptab" role="tab" aria-selected="false" data-shot="risk"><span class="pn">03</span> Factor &amp; What-If Risk</button>
+            <button class="ptab" role="tab" aria-selected="false" data-shot="overview"><span class="pn">04</span> Command Deck</button>
+            <button class="ptab" role="tab" aria-selected="false" data-shot="research"><span class="pn">05</span> Theses &amp; Claims</button>
           </div>
-          <span class="plate-route" id="shotRoute">127.0.0.1:7878/#/overview</span>
+          <span class="plate-route" id="shotRoute">127.0.0.1:7878/#/matrix</span>
         </div>
 
         <div class="plate-frame">
-          <img class="active" data-shot-img="overview" src="./screenshots/overview.png" alt="Cadre Control Room Command Deck showing real-time spend vs budget cap, accepted tasks, cache hit rate, throughput charts, and pipeline">
+          <img class="active" data-shot-img="matrix" src="./screenshots/matrix.png" alt="Cadre Research Matrix with side-by-side Citation Reader highlighting the verified filing table cell">
+          <img data-shot-img="documents" src="./screenshots/documents.png" alt="Cadre Documents view showing pgvector hybrid search, verified Excel workbook deliverable, and 10-Q materiality redlines">
+          <img data-shot-img="risk" src="./screenshots/risk-analytics.png" alt="Cadre Portfolio Risk view showing live What-If sizing, Ledoit-Wolf factor VaR/CVaR, Reg-T vs portfolio margin, and prime-broker reconciliation">
+          <img data-shot-img="overview" src="./screenshots/overview.png" alt="Cadre Control Room Command Deck showing real-time spend vs budget cap, accepted tasks, cache hit rate, throughput charts, and pipeline">
           <img data-shot-img="research" src="./screenshots/research.png" alt="Cadre Research view showing investment theses with live kill criteria and mechanically verified claims">
-          <img data-shot-img="risk" src="./screenshots/risk.png" alt="Cadre Portfolio Risk view showing gross and net leverage, margin-call drawdown, breaches, stress scenarios, and liquidity">
-          <img data-shot-img="board" src="./screenshots/board-tree.png" alt="Cadre Task Board Hierarchy Tree Table showing Goal to Subtask decomposition, classification labels, and nested spend">
         </div>
 
         <div class="plate-cap">
-          <span id="shotCaption"><strong>Plate 01 — Command Deck:</strong> Live spend vs. budget cap, reviewer spot-check precision, prompt-cache hit rate, and emergency kill switch.</span>
+          <span id="shotCaption"><strong>Plate 01 — Research Matrix &amp; Citation Reader:</strong> Parallel cross-filing extraction where every filled cell is a verified claim opening the source scrolled to its exact highlighted table cell.</span>
           <span class="mono" style="font-size:11.5px">Embedded zero-build UI · Archival Paper &amp; Obsidian themes</span>
         </div>
       </div>
@@ -113,7 +116,7 @@
         <div>
           <h2>Zero trust in prose. Deterministic checks before a reviewer spends a token.</h2>
           <p>
-            Every figure in an analysis deliverable must bind to a verified claim stored in Postgres. Uncited numbers, misquoted filings, and broken formulas are rejected mechanically in Rust before reaching an Opus reviewer.
+            Every figure in an analysis note, Research Matrix cell, or Excel workbook must bind to a mechanically verified claim stored in Postgres. Uncited numbers, misquoted tables, and hardcoded spreadsheet outputs are rejected in Rust before reaching an Opus reviewer or Judge.
           </p>
         </div>
       </div>
@@ -121,34 +124,35 @@
       <div class="pipe">
         <div class="pipe-step">
           <div class="pipe-num">STEP 01</div>
-          <h3>Ingest Primary Sources</h3>
-          <p>Pull SEC EDGAR filings, point-in-time XBRL facts, transcripts, or internal MCP warehouse tables into the source store.</p>
+          <h3>Ingest With Layout</h3>
+          <p>Parse PDFs, EDGAR HTML filings, and transcripts preserving pages, table cells, footnotes, and speaker turns alongside hybrid pgvector search.</p>
         </div>
         <div class="pipe-step">
           <div class="pipe-num">STEP 02</div>
           <h3>Verify Mechanically</h3>
-          <p>Locate exact quote substrings across formatting differences, normalize units/scales, and recompute derived formulas in code.</p>
+          <p>Locate exact quote spans, normalize units/scales, recompute derived claims and Excel formulas in Rust, and reject hardcoded outputs.</p>
         </div>
         <div class="pipe-step">
           <div class="pipe-num">STEP 03</div>
-          <h3>Review Independently</h3>
-          <p>Only clean submissions reach an Opus reviewer for judgment, contradiction checks, and Python recomputation inside a sandbox.</p>
+          <h3>Ensemble &amp; Red-Team</h3>
+          <p>Reconcile Best-of-N workers with a Judge disagreement report, auto-open Red Team checks on confident theses, and verify inside sandboxes.</p>
         </div>
         <div class="pipe-step">
           <div class="pipe-num">STEP 04</div>
-          <h3>Calibrate &amp; Govern</h3>
-          <p>Score dated forecasts with Brier scores, monitor thesis kill criteria automatically, and route high-stakes decisions to a PM.</p>
+          <h3>Backtest &amp; Govern</h3>
+          <p>Score forecasts and walk-forward backtests against first-published prints, inspect failure taxonomies, and route trades to a PM.</p>
         </div>
       </div>
 
       <div class="gate-plate">
         <div class="gate-top">
           <div class="gate-tabs" role="tablist" aria-label="Gateway verification scenarios">
-            <button class="gtab active" data-vcase="verified"><span class="gtab-dot ok"></span> 10-Q Quote &amp; Formula</button>
+            <button class="gtab active" data-vcase="verified"><span class="gtab-dot ok"></span> Cell Quote &amp; Formula</button>
             <button class="gtab" data-vcase="uncited"><span class="gtab-dot no"></span> Uncited Figure Blocked</button>
-            <button class="gtab" data-vcase="restricted"><span class="gtab-dot no"></span> Restricted &amp; Taint Denied</button>
+            <button class="gtab" data-vcase="excel"><span class="gtab-dot no"></span> Excel Hardcode Rejected</button>
+            <button class="gtab" data-vcase="restricted"><span class="gtab-dot no"></span> Restricted, Taint &amp; OPA</button>
           </div>
-          <span class="gate-mod">cadre-core::evidence · cadre-core::formula · cadre-core::screen</span>
+          <span class="gate-mod">cadre-core::evidence · cadre-core::sheet · cadre-gateway::policy</span>
         </div>
         <div class="gate-body" id="gateBody">
           <!-- Populated by app.js -->
@@ -163,48 +167,67 @@
       <div class="sec-top">
         <div class="sec-index">§ 02 · Capabilities</div>
         <div>
-          <h2>Built for the full research lifecycle — from filing ingestion to risk sign-off.</h2>
+          <h2>Built for the full research lifecycle — from layout ingestion to WORM sign-off.</h2>
           <p>
-            Every primitive is backed by transactional Postgres tables and exposed consistently through agent tools, the HTTP API, the CLI, and the Control Room UI.
+            Every capability is backed by transactional Postgres tables and exposed consistently through agent tools, the HTTP JSON API, the CLI, and the Control Room UI.
           </p>
         </div>
       </div>
 
       <div class="ledger-group">
-        <div class="ledger-cat">01 · World Model &amp; Evidence</div>
+        <div class="ledger-cat">01 · Document Intelligence &amp; World Model</div>
         <div class="lrow">
-          <h3>Bitemporal Metric Store</h3>
-          <p>Stores both period date and publication timestamp so <code>as_of</code> queries never leak future restatements. SEC XBRL companyfacts load point-in-time automatically.</p>
-          <div class="ltags"><span class="ltag">edgar_xbrl_facts</span><span class="ltag">query_metric</span></div>
+          <h3>Layout Ingestion &amp; Citation Reader</h3>
+          <p>PDF, HTML, and transcript ingestion preserves page numbers, table cells (<code>page 2, table 1, row 1</code>), footnotes, and speaker turns. Clicking any figure opens the side-by-side reader scrolled to the highlighted span.</p>
+          <div class="ltags"><span class="ltag">read_table</span><span class="ltag">citation reader</span></div>
         </div>
         <div class="lrow">
-          <h3>Typed Entity &amp; Supply-Chain Graph</h3>
-          <p>Model companies, suppliers, customers, facilities, and regulators with typed directional edges so shocks propagate across your coverage universe.</p>
-          <div class="ltags"><span class="ltag">link_entities</span><span class="ltag">graph_neighbors</span></div>
+          <h3>Research Matrix &amp; Hybrid Search</h3>
+          <p>Fan out one worker per <code>(entity, question)</code> matrix cell with verified claims, backed by Reciprocal Rank Fusion over Postgres FTS and <code>pgvector</code> embeddings (offline synonym-aware <code>cadre-hash-v2</code> or neural Voyage).</p>
+          <div class="ltags"><span class="ltag">#/matrix</span><span class="ltag">pgvector RRF</span></div>
         </div>
         <div class="lrow">
-          <h3>Full-Text Sources &amp; Citation Gate</h3>
-          <p>Searchable primary documents paired with a deterministic submission gate that scans deliverables for any numeric figure lacking a verified claim ID.</p>
-          <div class="ltags"><span class="ltag">record_claim</span><span class="ltag">evidence.rs</span></div>
+          <h3>Filing Redlines &amp; Bitemporal Graph</h3>
+          <p>Compare consecutive 10-Qs/10-Ks section by section, ignore routine year roll-forwards, score materiality, and emit <code>filing_redline</code> signals alongside bitemporal XBRL metrics and a typed supply-chain graph.</p>
+          <div class="ltags"><span class="ltag">compare_filings</span><span class="ltag">as_of metrics</span></div>
         </div>
       </div>
 
       <div class="ledger-group">
-        <div class="ledger-cat">02 · Continuous Coverage &amp; Decisions</div>
+        <div class="ledger-cat">02 · Live Coverage, Ensembles &amp; Harness Engineering</div>
         <div class="lrow">
-          <h3>Signals, Triggers &amp; Fan-Out</h3>
-          <p>Ingest filings, transcripts, or price moves as signals; matching triggers fire with cooldowns, wake agents via Postgres <code>LISTEN/NOTIFY</code>, and fan out work within parent budgets.</p>
-          <div class="ltags"><span class="ltag">LISTEN/NOTIFY</span><span class="ltag">create_subtasks</span></div>
+          <h3>Live Pollers &amp; Python MCP Pack</h3>
+          <p>Built-in EDGAR (<code>8-K</code>, <code>10-Q</code>, <code>10-K</code>, <code>13D/G</code>, <code>Form 4</code>), price/volume, and prime-broker pollers with silent first-sight baselines, plus stdlib Python MCP servers for market data, read-only SQL warehouses, and PB drop files.</p>
+          <div class="ltags"><span class="ltag">cadre live poll</span><span class="ltag">examples/mcp</span></div>
         </div>
         <div class="lrow">
-          <h3>Theses with Automated Kill Criteria</h3>
-          <p>Tie quantitative breach rules directly to metrics (e.g. <code>hbm_price_yoy &lt; 0</code>). A metric update that breaches a rule marks the thesis at risk, opens an Opus review, and pages the team.</p>
-          <div class="ltags"><span class="ltag">create_thesis</span><span class="ltag">cadre brief</span></div>
+          <h3>Best-of-N Ensembles, Judge &amp; Red Team</h3>
+          <p>Run N independent agents (optionally across models/prompts) reconciled by a <code>judge</code> with a mechanical disagreement report, plus an automatic <code>red_team</code> role scored strictly on verified contradicting evidence.</p>
+          <div class="ltags"><span class="ltag">ensemble_report</span><span class="ltag">red_team</span></div>
         </div>
         <div class="lrow">
-          <h3>Forecast Calibration &amp; Portfolio Risk</h3>
-          <p>Auto-score agent forecasts (Brier score, p10/p90 coverage) to route models empirically. Compute leverage, ADV exit liquidity, margin-call drawdown, options stress, and 13D/13G flags on trade proposals.</p>
-          <div class="ltags"><span class="ltag">make_forecast</span><span class="ltag">risk_report</span><span class="ltag">propose_position</span></div>
+          <h3>Batch Sweeps, Backtests &amp; Diagnostics</h3>
+          <p>Half-price Anthropic Message Batches sweeps gated by mechanical quote checks, point-in-time walk-forward backtests (refusing live tools), per-session failure-mode taxonomy, and side-by-side A/B eval comparisons.</p>
+          <div class="ltags"><span class="ltag">cadre live sweep</span><span class="ltag">backtest</span><span class="ltag">taxonomy</span></div>
+        </div>
+      </div>
+
+      <div class="ledger-group">
+        <div class="ledger-cat">03 · Deliverables, Portfolio Risk &amp; Engineering Loops</div>
+        <div class="lrow">
+          <h3>Formula-Verified Excel &amp; IC Memos</h3>
+          <p>Build <code>.xlsx</code> models whose outputs must be live formulas over verified claims or declared assumptions—recalculated in Rust with an embedded Provenance sheet. Export IC memos with clickable citations to Word, PowerPoint, HTML, Markdown, or Typst.</p>
+          <div class="ltags"><span class="ltag">build_workbook</span><span class="ltag">export_memo</span></div>
+        </div>
+        <div class="lrow">
+          <h3>What-If Sizing, Factor Risk &amp; PB Recon</h3>
+          <p>Interactive sizing ticket recomputing leverage, margin-call drawdown, breaches, and 13D/13G flags as you type; Ledoit-Wolf shrunk-covariance VaR/CVaR &amp; factor decomposition; Reg-T vs. portfolio margin; and PB CSV reconciliation.</p>
+          <div class="ltags"><span class="ltag">#/risk what-if</span><span class="ltag">factor-risk</span><span class="ltag">recon</span></div>
+        </div>
+        <div class="lrow">
+          <h3>Multi-Channel Delivery &amp; PR Merge Queue</h3>
+          <p>Deliver via interactive Slack Approve/Reject cards, SMTP briefs, Linear, Jira, and FIX 4.4 order files. Code tasks open GitHub/GitLab PRs, loop review comments or failing CI back to workers, and merge when approved and green.</p>
+          <div class="ltags"><span class="ltag">Slack cards</span><span class="ltag">FIX 4.4</span><span class="ltag">GitHub PRs</span></div>
         </div>
       </div>
     </div>
@@ -217,32 +240,35 @@
         <div class="sec-index">§ 03 · Controls</div>
         <div>
           <p class="forest-quote">
-            Prompt instructions are not a security boundary. Every barrier, budget cap, and approval gate in Cadre executes in <em>deterministic Rust and Postgres triggers.</em>
+            Prompt instructions are not a security boundary. Every barrier, pod wall, and policy check in Cadre executes in <em>deterministic Rust and Postgres.</em>
           </p>
         </div>
       </div>
 
       <div class="forest-cols">
         <div class="fcol">
-          <div class="fcol-k">01 · Information Barriers</div>
-          <h3>MNPI Labels &amp; Wall Crossings</h3>
-          <p>Tasks, sources, memory, messages, and sessions carry monotonic classifications (public → restricted). Restricted lists expand automatically to tickers, identifiers, and subsidiaries; MNPI language flags on ingestion; wall crossings are explicitly audited.</p>
+          <div class="fcol-k">01 · Identity &amp; Multi-Pod Isolation</div>
+          <h3>OIDC SSO &amp; Postgres RLS Pods</h3>
+          <p>PKCE + JWKS sign-in against Okta, Entra ID, Google Workspace, Auth0, or Keycloak mapping groups to roles/clearances with 15-minute JWTs. Separate teams share one database with row-level security enforced inside Postgres and per-pod fair-share agent caps.</p>
         </div>
         <div class="fcol">
-          <div class="fcol-k">02 · Prompt-Injection Defense</div>
-          <h3>Quarantined-Reader Taint</h3>
-          <p>Reading web pages, untrusted MCP servers, or tainted memory permanently marks a session tainted — including via initial briefs. Tainted agents are hard-blocked in code from external egress, even from queuing a human approval.</p>
+          <div class="fcol-k">02 · Policy, Taint &amp; Isolation</div>
+          <h3>OPA/Cedar, MNPI &amp; Warm Sandboxes</h3>
+          <p>Evaluate bespoke tool rules in OPA, Cedar, or a local JSON rule file—refusing calls fail-closed if the policy service is down. Combine expanded restricted screening, quarantined-reader taint lockout, and pre-warmed Docker sandboxes with gVisor/Kata runtimes.</p>
         </div>
         <div class="fcol">
-          <div class="fcol-k">03 · Books &amp; Records</div>
-          <h3>Hash-Chained WORM Audit</h3>
-          <p>A Postgres trigger refuses UPDATE, DELETE, and TRUNCATE on the events ledger. Every event seals into a verifiable SHA-256 chain with a write-once export sink, per-person RBAC tokens, and Docker zero-network sandboxes.</p>
+          <div class="fcol-k">03 · Books &amp; Records (SEC 204-2)</div>
+          <h3>Cloud WORM &amp; RFC 3161 Archive</h3>
+          <p>Append-only Postgres triggers protect the events ledger; every settled event seals into a SHA-256 hash chain and exports write-once to AWS S3 Object Lock (Compliance Mode) or GCS retention lock with optional RFC 3161 third-party timestamps.</p>
         </div>
       </div>
 
       <div class="forest-foot">
         <span>Self-hosted · Zero external telemetry · Anthropic / Amazon Bedrock / Google Vertex AI</span>
-        <a class="btn btn-paper btn-sm" href="./docs/security-and-compliance.html">Read Security Model →</a>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <a class="btn btn-paper btn-sm" href="./docs/security-and-compliance.html">Read Security Model →</a>
+          <a class="btn btn-paper btn-sm" href="./docs/phases-5-8.html#phase-8-enterprise-security-identity--scale">Enterprise Config</a>
+        </div>
       </div>
     </div>
   </section>
@@ -255,18 +281,18 @@
         <div>
           <h2>Five focused Rust crates. One durable Postgres state machine.</h2>
           <p>
-            Agents are ephemeral workers; tasks, checkpoints, evidence, and audit logs live durably in Postgres. Inspect any crate below or spin up the full research desk locally in under a minute.
+            Agents are ephemeral workers; tasks, checkpoints, layout segments, verified claims, matrices, and sealed audit chains live durably in Postgres. Inspect any crate below or spin up the full research desk locally in under a minute.
           </p>
         </div>
       </div>
 
       <div class="arch-grid">
         <div class="arch-list" role="tablist" aria-label="Workspace crates">
-          <button class="abtn active" data-layer="control"><span class="an">01</span><span class="at">Control Room, HTTP API &amp; CLI</span><span class="ac">cadre</span></button>
-          <button class="abtn" data-layer="board"><span class="an">02</span><span class="at">Task Board, World Model &amp; Audit Chain</span><span class="ac">cadre-store</span></button>
-          <button class="abtn" data-layer="runtime"><span class="an">03</span><span class="at">Orchestrator &amp; Durable Agent Loop</span><span class="ac">cadre-agent</span></button>
-          <button class="abtn" data-layer="gateway"><span class="an">04</span><span class="at">Model, Tool &amp; Sandbox Gateways</span><span class="ac">cadre-gateway</span></button>
-          <button class="abtn" data-layer="core"><span class="an">05</span><span class="at">Verification, Screening &amp; Risk Core</span><span class="ac">cadre-core</span></button>
+          <button class="abtn active" data-layer="control"><span class="an">01</span><span class="at">Control Room, HTTP API, SSO &amp; CLI</span><span class="ac">cadre</span></button>
+          <button class="abtn" data-layer="board"><span class="an">02</span><span class="at">Task Board, pgvector, RLS Pods &amp; WORM</span><span class="ac">cadre-store</span></button>
+          <button class="abtn" data-layer="runtime"><span class="an">03</span><span class="at">Orchestrator, Pollers, Backtests &amp; PRs</span><span class="ac">cadre-agent</span></button>
+          <button class="abtn" data-layer="gateway"><span class="an">04</span><span class="at">Models, PDF/Office, Policy &amp; Sandboxes</span><span class="ac">cadre-gateway</span></button>
+          <button class="abtn" data-layer="core"><span class="an">05</span><span class="at">Evidence, Redlines, Excel &amp; Factor Risk</span><span class="ac">cadre-core</span></button>
         </div>
 
         <div class="arch-card" id="archCard">
@@ -279,7 +305,7 @@
           <div class="term-tabs" role="tablist" aria-label="Deployment modes">
             <button class="ttab active" data-term="local">Local Demo (0 tokens)</button>
             <button class="ttab" data-term="claude">Anthropic / Bedrock / Vertex</button>
-            <button class="ttab" data-term="k8s">Kubernetes + WORM Audit</button>
+            <button class="ttab" data-term="k8s">Enterprise SSO + Pods + WORM</button>
           </div>
           <button class="tcopy" id="tcopy">Copy</button>
         </div>
@@ -293,11 +319,11 @@
     <div class="wrap closing-in">
       <div>
         <h2>Self-hosted. Open source. Auditable down to the SQL trigger.</h2>
-        <p>Inspect all five crates, run all 82 Postgres tests locally, or deploy straight onto your own VPC.</p>
+        <p>Inspect all five crates, run all 152 Postgres tests locally, or deploy straight onto your own VPC.</p>
       </div>
       <div class="closing-cta">
         <a class="btn btn-forest" href="./docs/getting-started.html">Getting Started →</a>
-        <a class="btn btn-rule" href="./docs/">Documentation</a>
+        <a class="btn btn-rule" href="./docs/phases-5-8.html">Phases 5–8 Guide</a>
         <a class="btn btn-rule" href="https://github.com/ncvedi/cadre" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
@@ -317,6 +343,7 @@
       </a>
       <nav class="footer-links" aria-label="Footer">
         <a href="./docs/">Documentation</a>
+        <a href="./docs/phases-5-8.html">Phases 5–8</a>
         <a href="./docs/architecture.html">Architecture</a>
         <a href="./docs/security-and-compliance.html">Security</a>
         <a href="./docs/research-and-decisions.html">Research OS</a>

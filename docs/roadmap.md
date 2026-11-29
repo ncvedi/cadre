@@ -4,6 +4,19 @@
 
 This roadmap tracks what `cadre` ships today (Phases 0–4) and the next four horizons (Phases 5–8) benchmarked against leading institutional finance AI platforms, general durable agent orchestrators, and internal multi-manager hedge-fund platforms.
 
+## Implementation status (29 November 2026)
+
+Phases 5–8 are implemented and covered by tests against real Postgres with the mock model (152 tests, up from 82). How each feature works and how to configure it is in **[Phases 5–8: Guide & Reference](phases-5-8.md)**.
+
+| Phase | Shipped | Not done / not yet verified live |
+| --- | --- | --- |
+| **5** | HTML/PDF/layout-text ingestion with page and table-cell segments; claims cite page, cell and speaker; hybrid FTS + vector search with RRF (pgvector HNSW or exact fallback); deterministic 10-Q/10-K redlines with materiality scoring and `filing_redline` signals; research matrix fan-out with verified-claim cells; side-by-side citation reader (Matrix and Documents views) | OCR for scanned PDFs; neural embeddings tested only against a mock (Voyage client ready) |
+| **6** | EDGAR submissions poller (8-K, 10-Q, 10-K, 13D/G, Form 4) with auto-fetch and redline; price/volume poller; transcript and expert-call parsing; MCP pack (market data, warehouse, PB drops); Best-of-N ensembles with a judge and mechanical disagreement report; red-team role with auto-open and scoring; Message Batches with verified extraction sweeps; walk-forward backtests (first-print scoring, P&L, Sharpe) and point-in-time-fenced agent tasks; failure taxonomy; A/B eval comparison | Live Anthropic batch run; agent-mode backtest with a live model |
+| **7** | Formula-verified `.xlsx` builder (hardcoded outputs rejected, claim-bound inputs, Rust recalculation, provenance sheet); IC memo export (md, html, docx, pptx, typst); live what-if sizing on the Risk page; factor and covariance risk (shrunk covariance, VaR/CVaR, factor split, clusters, crowding); Reg-T and portfolio margin with house haircuts; PB reconciliation; Slack approval cards, SMTP, Linear, Jira and FIX 4.4 drops; GitHub/GitLab PR merge path | PDF via typst untested (binary absent); GitLab only unit-tested; no LibreOffice cross-check |
+| **8** | OIDC SSO with PKCE and JWKS verification, group-to-role mapping, short-lived JWTs and refresh; S3 Object Lock / GCS / directory WORM export with RFC 3161 timestamps; pods isolated by Postgres row-level security with fair-share caps; warm sandbox pool and gVisor/Kata runtime option; OPA, Cedar-agent or local-rules policy hook | SAML (use the IdP's OIDC bridge); RFC 3161 CMS signature verification; live IdP, S3, GCS, Slack, GitHub runs; real gVisor/Kata |
+
+The prerequisite below, a recorded live run against the production Anthropic API, is still open.
+
 ---
 
 ## Current Baseline (Implemented — Phases 0–4)
@@ -88,16 +101,18 @@ In multi-agent systems, the **harness** is everything wrapped around the raw LLM
 1. **Deterministic feedback loops:** Instead of asking an LLM to "be careful," the harness rejects uncited figures (`evidence.rs`), broken formulas (`formula.rs`), and failing tests (`verify.rs`) automatically with exact machine-readable error messages so the model self-corrects before a human or reviewer sees it.
 2. **Replayable traces (`agent_steps`):** Every failure can be inspected step-by-step in Durable Step Replay and turned into a permanent regression case.
 3. **Versioned eval suites (`cadre eval --report`):** Changes to role prompts, tool schemas, context handoff thresholds, or model routing rules are measured quantitatively on accepted rate, ground-truth accuracy, Brier calibration, and cost per verified deliverable.
-4. **Future harness tooling (Phases 6–7):**
-   - **A/B harness comparison:** Run the same eval or historical walk-forward suite across two role configs / prompt versions and diff accuracy, loop rate, and dollar cost side-by-side.
-   - **Failure-mode taxonomy:** Auto-tag stalled, looped, citation-rejected, and reviewer-rejected sessions to pinpoint which tool descriptions or prompt instructions burn tokens.
+4. **Harness tooling (Implemented in Phase 6):**
+   - **A/B harness comparison (`cadre live compare`):** Diffs two `cadre eval --report` files side-by-side on accepted rate, correct rate, reviewer precision, cost per correct task, attempts, review rounds, and flipped tasks.
+   - **Failure-mode taxonomy (`cadre live taxonomy`):** Auto-tags finished sessions (`looped`, `stalled`, `budget_exhausted`, `refused`, `lost_lease`, `citation_rejected`, `reviewer_rejected`, `tool_errors`, `clean`) with exact tokens and dollars burned per mode.
 
 ---
 
-## Top 5 Highest-ROI Next Milestones
+## Next Milestones (Live Verification & Remaining Gaps)
 
-1. **Live Anthropic API Benchmark Run** — Execute 3–5 real SEC 10-Ks end-to-end through EDGAR → verified claims → thesis check and record real cost, cache hit rate, and rejection-loop telemetry.
-2. **Research Matrix (`#/matrix`) + Side-by-Side Citation Reader** — Deliver spreadsheet-style cross-document extraction where every cell is a mechanically verified claim clicking straight to the source highlight.
-3. **Live EDGAR Poller + 10-Q/10-K Redline Diff Engine** — Make always-on coverage self-driving out of the box.
-4. **`pgvector` Hybrid Search + PDF/Table Ingestion** — Unlock datarooms, slide decks, and transcripts alongside EDGAR.
-5. **Best-of-N / Red-Team Debate + Message Batches API** — Scale test-time compute for high-conviction research while cutting overnight sweep spend in half.
+Phases 5–8 are implemented and passing 152 Postgres-backed tests with the mock model. Remaining milestones focus on live external validation and the final gaps listed in [Known Limits](phases-5-8.md#known-limits):
+
+1. **Live Anthropic API Benchmark Run** — Execute 3–5 real SEC 10-Ks end-to-end through EDGAR → layout ingestion → verified claims → Research Matrix → thesis check and record real cost, cache hit rate, and rejection-loop telemetry.
+2. **Live Cloud & SaaS Integration Runs** — Verify Bedrock, Vertex, Voyage embeddings, Anthropic Message Batches, Okta/Entra/Google OIDC, AWS S3 Object Lock / GCS retention, a public RFC 3161 TSA, Slack interactive cards, and GitHub/GitLab PR flows against live accounts.
+3. **Real Container Runtime Verification** — Run the warm sandbox pool under real Docker with `runsc` (gVisor) and `kata-fc` (Kata/Firecracker).
+4. **Scanned PDF OCR & Cross-Check Tooling** — Add OCR for scanned dataroom PDFs, LibreOffice formula cross-checking, and Typst PDF binary verification.
+5. **Native SAML & RFC 3161 CMS Verification** — Native SAML IdP binding (beyond OIDC bridges) and in-process CMS signature verification on `.tsr` timestamp tokens.

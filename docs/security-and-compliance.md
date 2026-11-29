@@ -17,11 +17,13 @@
 | **MNPI entering through research notes** | Expert-call and embargo-style material is labeled `restricted` at ingestion and flagged to compliance. |
 | **Hallucinated or miscopied figures** | Every figure in an analysis deliverable must be a verified claim: the quote is found in the stored source, the number is found in the quote, and derived numbers are recomputed in code. Submission is refused otherwise. |
 | **Unauthorized trades** | Agents can only *propose* positions. The proposal carries computed risk impact and 13D/13G flags, and only a person's approval queues an order to the outbox. |
-| **Audit tampering by a superuser** | A SHA-256 hash chain over the event log plus a write-once JSONL sink: `cadre audit verify` finds the first edited or missing event. |
-| **Identity spoofing in the Control Room** | Per-person operator tokens (stored hashed). Role checks on writes and clearance filters on reads; client-supplied identity headers are discarded. |
+| **Audit tampering by a superuser** | A SHA-256 hash chain over the event log plus write-once export to **S3 Object Lock (Compliance Mode)**, **GCS retention lock**, or a local WORM directory with optional **RFC 3161 TSA timestamps**. |
+| **Identity spoofing in the Control Room** | **OIDC SSO** (PKCE S256, JWKS verification, group-to-role/clearance mapping, 15-minute JWTs + HttpOnly refresh cookies) or per-person SHA-256 operator tokens; client-supplied identity headers are discarded. |
+| **Cross-pod data leakage in multi-manager funds** | **Postgres Row-Level Security (RLS)** scoped by `CADRE_POD` hides other pods' data and refuses cross-pod writes inside the database itself. |
+| **Firm-specific compliance policy drift** | Optional external **OPA, Cedar, or local JSON rules** hook evaluated before every tool call, defaulting to **fail-closed** if the policy service is unreachable. |
 | **SSRF / cloud metadata exfiltration via `fetch_url`** | Strict `url::Url` parsing (`https` only, rejects embedded credentials/userinfo and raw IPv4/IPv6 literals), explicit domain allowlist (`CADRE_FETCH_ALLOWLIST`), and per-hop redirect validation (max 5 hops). |
 | **Workspace escape & host symlink writes** | File tools canonicalize the workspace root and deepest existing ancestor, rejecting `..` traversal, dangling symlinks, and symlinked write targets outside the worktree. |
-| **Container breakout / network exfiltration from shell commands** | Docker sandbox runs per-session containers with `--network=none`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, memory/CPU/PID caps, non-root UID, and hard timeouts. |
+| **Container breakout / network exfiltration from shell commands** | Hardened Docker sandbox or pre-warmed `docker-pool` (`--network=none`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, memory/CPU/PID caps, non-root UID, hard timeouts) with optional **gVisor (`runsc`) or Kata/Firecracker** runtimes. |
 | **Runaway token spend or infinite agent loops** | Transactional nested budget rollups (`subtask → parent → project`) checked before every model call; 80% wrap-up nudge, 100% hard escalation; loop detection halts repetitive calls; instant kill switch. |
 | **Audit log tampering** | Postgres trigger refuses `UPDATE`, `DELETE`, and `TRUNCATE` on `events`. |
 | **Rubber-stamp AI reviewers** | Random human spot-check sampling (`sample_rate`, default 10%) tracks *confirmed acceptance rate* and *cost per human-confirmed accepted task*; mechanical claim checks run before any reviewer; forecasts are scored against outcomes. |
@@ -115,7 +117,19 @@ Agents read claims recorded by tainted sessions **without becoming tainted**. Th
   - `--memory` (default `1g`), `--cpus` (default `1`), `--pids-limit`
   - Workspace mounted at `/work` with matching non-root UID/GID; root filesystem read-only outside `/work`
   - Command timeouts kill the container; container cleanup runs even if the agent task is aborted
+- **Warm sandbox pool & gVisor/Kata (`CADRE_SANDBOX=docker-pool`, `CADRE_SANDBOX_RUNTIME=runsc|kata-fc`):** Keeps `CADRE_SANDBOX_POOL` (default 4) hardened containers pre-started, syncs workspaces per command, wipes and kills leftover processes on close (destroying any container whose cleanup fails), and supports microVM/gVisor isolation for untrusted code near MNPI.
 - **Local sandbox (`CADRE_SANDBOX=local` — development only):** Uses macOS `sandbox-exec` with a profile denying network access and writes outside the task workspace.
+
+---
+
+## Enterprise Identity, Multi-Pod Isolation & External Policy (Phase 8)
+
+- **OIDC SSO (`GET /auth/oidc/login`):** Authorization code + PKCE (S256), state, and nonce against any OIDC provider (Okta, Entra ID, Google Workspace, Auth0, Keycloak). Verifies JWKS signatures, issuer, audience, expiry, and nonce; maps IdP groups to the highest matching role/clearance via `CADRE_OIDC_GROUP_MAP` (refusing users in no mapped group); issues 15-minute HS256 JWTs (`CADRE_JWT_TTL_SECS`) paired with an 8-hour HttpOnly refresh cookie (`POST /auth/refresh`).
+- **Multi-Pod Isolation (Postgres RLS):** `cadre pod create` / `cadre pod assign` paired with `CADRE_POD=<pod>` enforces tenant boundaries inside Postgres across projects and all project-scoped tables. Connect as a non-superuser (`CADRE_DB_ROLE`) so RLS policies cannot be bypassed.
+- **External Policy Engine (`CADRE_POLICY=opa|cedar|rules`):** Evaluates tool name, arguments, role, label, taint, task, and project after built-in checks, logs the policy version, and defaults to fail-closed (`CADRE_POLICY_FAIL=closed`) if unreachable.
+- **Cloud WORM Archive (SEC Rule 204-2):** `cadre worm export` streams sealed hash-chained JSONL batches to **AWS S3 Object Lock (Compliance Mode)**, **GCS retention lock**, or a read-only directory, with optional **RFC 3161 TSA** timestamps (`.tsr`).
+
+See [Phases 5–8: Guide & Reference](phases-5-8.md#phase-8-enterprise-security-identity--scale) for full configuration variables.
 
 ---
 

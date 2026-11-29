@@ -19,10 +19,12 @@ cadre roles
 | `manager` | `claude-sonnet-5-5` | `claude-opus-5-5` | `medium` | 40 | `confidential` | No | `goal`/`workstream` (`ready`, `changes_needed`); any `escalated` task |
 | `worker` | `claude-sonnet-5-5` | `claude-opus-5-5` | `medium` | 60 | `confidential` | Yes | `code`, `analysis`, `document`, `action` (`ready`, `changes_needed`) |
 | `reviewer` | `claude-opus-5-5` | — | `high` | 30 | `confidential` | Yes | Any task in `in_review` whose automated checks passed (`require_checks: true`) |
+| `judge` | `claude-opus-5-5` | — | `high` | 40 | `confidential` | Yes | `synthesis` tasks for Best-of-N ensembles (`ready`, `changes_needed`) |
+| `red_team` | `claude-sonnet-5-5` | `claude-opus-5-5` | `high` | 50 | `confidential` | Yes | `red_team` adversarial reviews opened automatically on high-confidence theses & trade proposals |
 
 ### Automatic Model Escalation & Dispatch Priority
 - **Model escalation:** If a task reaches **3 attempts** or **2 failed review rounds**, the runtime automatically switches the claiming role to its `escalation_model`.
-- **Dispatch order:** Defaults to `["reviewer", "manager", "worker"]` so completed work is verified and unblocked before new work consumes concurrency capacity.
+- **Dispatch order:** Defaults to `["reviewer", "manager", "judge", "red_team", "worker"]` so reviews, ensemble reconciliations, and adversarial checks run ahead of new worker fan-out.
 
 ---
 
@@ -120,18 +122,30 @@ Every tool invocation passes through `ToolGateway` for role allowlisting, restri
 | **External** | `fetch_url` | HTTPS GET against `CADRE_FETCH_ALLOWLIST`; wraps output in `<untrusted>` and taints the session |
 | | `post_external_message` | Always held for human approval; blocked for tainted sessions; approved payloads queue to `outbox` |
 | **Research** | `find_entity`, `upsert_entity`, `link_entities`, `graph_neighbors` | Entities with identifiers and aliases; the typed, sourced supply-chain graph |
-| | `add_source`, `search_sources`, `read_source` | Store and full-text search documents; MNPI detection on store; untrusted sources taint readers |
-| | `record_claim`, `search_claims` | Quoted or derived claims, verified mechanically on record; tainted authors' statements withheld from readers |
-| | `query_metric` | Bitemporal metric history as of a date |
+| | `add_source`, `search_sources`, `read_source`, `read_table` | Store layout-preserved PDFs/HTML/transcripts, hybrid `pgvector`+FTS search, read sources and parsed tables |
+| | `record_claim`, `search_claims` | Quoted (page/cell/speaker-attributed) or derived claims, verified mechanically on record; tainted authors' statements withheld |
+| | `compare_filings`, `fill_matrix_cell` | Deterministic section-by-section 10-Q/10-K redlines; bind verified claims into Research Matrix cells |
+| | `query_metric` | Bitemporal metric history as of a date (clamped automatically for point-in-time backtest tasks) |
 | | `run_python` | Python in the network-less sandbox; scripts kept under `analysis/` |
-| | `edgar_lookup`, `edgar_filings`, `edgar_fetch_filing`, `edgar_xbrl_facts` | SEC EDGAR (arguments screened against the restricted list) |
-| **Coverage** | `create_thesis`, `update_thesis`, `add_thesis_evidence` | Theses with kill criteria; audited confidence and status changes |
+| | `edgar_lookup`, `edgar_filings`, `edgar_fetch_filing`, `edgar_xbrl_facts` | SEC EDGAR (layout-aware fetch with auto-redlining; screened against restricted list; refused in backtest mode) |
+| **Coverage & Ensembles** | `create_thesis`, `update_thesis`, `add_thesis_evidence` | Theses with kill criteria; audited confidence and status changes |
 | | `create_subtasks` | Fan one template out over up to 200 items within budget |
-| **Decisions** | `make_forecast` | Numeric (point + 80% interval) or binary forecasts, scored when the metric is published |
-| | `risk_report` | The book's risk pack |
-| | `propose_position` | Computes risk impact and compliance flags, then files an approval; only a person's approval queues the order |
+| | `ensemble_report` | Mechanical comparison of Best-of-N member claims (agreements, disagreements, unique findings) for `judge` synthesis |
+| **Deliverables & Decisions** | `build_workbook`, `export_memo` | Formula-verified `.xlsx` models with Provenance sheet (hardcoded outputs rejected); IC memos in HTML, `.docx`, `.pptx`, MD, Typst |
+| | `make_forecast` | Numeric (point + 80% interval) or binary forecasts, scored against first-published values |
+| | `risk_report` | The book's risk pack (exposures, margin-call drawdown, stress scenarios, liquidity) |
+| | `propose_position` | Computes risk impact and 13D/13G compliance flags, then files an approval; only a person's approval queues the order |
 
-Analysis and document submissions are refused unless every claim is verified and every figure in the summary is backed by one (see [Research & Decisions](research-and-decisions.md)).
+Analysis and document submissions are refused unless every claim is verified and every figure in the summary is backed by one (see [Research & Decisions](research-and-decisions.md) and [Phases 5–8 Guide](phases-5-8.md)).
+
+### Turnkey Python MCP Adapter Pack (`examples/mcp/`)
+
+Ready-to-run, stdlib-only Python MCP servers ship in [`examples/mcp/`](https://github.com/ncvedi/cadre/tree/main/examples/mcp):
+- `market_data.py` — `quote`, `daily_bars`, `fundamentals` (Polygon, FMP, FactSet/Bloomberg HTTP bridge, or offline fixture)
+- `warehouse.py` — read-only `SELECT`/`WITH` queries over SQLite, DuckDB, Snowflake, or BigQuery
+- `prime_broker.py` — `list_files`, `positions`, `cash`, `margin` from prime-broker drop directories
+
+Enable all three with `CADRE_MCP_CONFIG=examples/mcp/mcp.example.json`.
 
 ---
 

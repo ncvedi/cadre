@@ -12,32 +12,49 @@
 
 ### What a research desk gets
 
-- **Every number is checked mechanically.** Analysis deliverables are refused unless each figure is a verified claim:
+- **Every number is checked mechanically — down to the page, table cell, or speaker.** Analysis deliverables are refused unless each figure is a verified claim:
+  - PDF, HTML, and transcript ingestion preserves pages, table cells (`page 2, table 1, row 1`), footnotes, and speaker turns;
   - the quote is found in the stored source, and the number is found in the quote (allowing for units, scale and rounding);
-  - derived figures are recomputed in code from their inputs.
-- **A world model with time built in.** Entities, a typed supply-chain graph, full-text-searchable sources, and a **bitemporal metric store**. As-of queries never see the future, and SEC XBRL facts load point-in-time.
-- **Always-on coverage.**
-  - Signals (filings, transcripts, price moves, permits) fire triggers that open tasks; schedules run the morning brief, weekly red team and nightly risk pack.
-  - Postgres `NOTIFY` wakes the swarm in seconds.
-- **Theses with kill criteria.** Criteria are re-checked whenever their metric updates. A breach puts the thesis at risk, opens a priority review on the strongest model, and pages the team.
-- **Calibration as the real eval.** Agents make dated forecasts that are scored against published values (Brier score, interval coverage) by role and model, and people route models from the results.
-- **Portfolio risk.**
-  - Exposures, theme concentration, margin headroom and **the correlated fall that triggers a margin call**, liquidity, and AI-infrastructure stress scenarios with delta-gamma-vega options.
-  - Agents can only *propose* trades; each proposal carries its risk impact and 13D/13G flags to a person.
-- **Institutional controls.**
-  - Per-person operator tokens with roles and clearances, and audited wall crossings.
-  - Restricted lists expanded to tickers, identifiers and subsidiaries; MNPI flagged on ingestion; quarantined-reader taint.
-  - A hash-chained audit log with a write-once sink.
-  - Bedrock and Vertex for data residency, Kubernetes manifests and Prometheus metrics.
+  - derived figures and `.xlsx` workbook outputs are recomputed in Rust (hardcoded Excel outputs are rejected; a Provenance sheet is embedded automatically).
+- **Document intelligence & Research Matrix.**
+  - Hybrid Postgres FTS + `pgvector` Reciprocal Rank Fusion search (synonym-aware offline `cadre-hash-v2` or neural Voyage embeddings).
+  - Deterministic section-by-section 10-Q/10-K redlines with materiality scoring that automatically emit `filing_redline` signals.
+  - **Research Matrix (`#/matrix`)** fans out one worker per `(row, column)` cell with verified claims clicking straight into the **side-by-side Citation Reader**.
+- **A world model with time built in.** Entities, a typed supply-chain graph, layout-indexed sources, and a **bitemporal metric store**. As-of queries and walk-forward backtests never see the future, and SEC XBRL facts load point-in-time.
+- **Always-on coverage, ensembles & red team.**
+  - Built-in EDGAR (`8-K`, `10-Q`, `10-K`, `13D/13G`, `Form 4`), price/volume, and prime-broker pollers plus a turnkey Python MCP adapter pack (`examples/mcp/`).
+  - **Best-of-N ensembles + Judge** (mechanical disagreement table across independent models/workers), an automatic adversarial **`red_team`** role, half-price **Anthropic Message Batches** sweeps, session failure-mode taxonomy, and A/B eval comparison.
+- **Theses with kill criteria, forecasts & deliverables.**
+  - Breached kill criteria put the thesis at risk, open an Opus review, and page the team.
+  - Dated forecasts and walk-forward backtests score against first-published values (Brier, interval coverage, P&L/Sharpe).
+  - Export IC memos with clickable citations to **Word (`.docx`)**, **PowerPoint (`.pptx`)**, **HTML**, **Markdown**, or **Typst**, and deliver via **Slack approval cards**, **SMTP**, **Linear**, **Jira**, **FIX 4.4**, or **GitHub/GitLab PRs**.
+- **Portfolio & factor risk.**
+  - Interactive **What-If trade sizing**, Ledoit-Wolf shrunk-covariance **Factor & VaR/CVaR risk**, **Reg-T vs. portfolio margin** with liquidity haircuts, **prime-broker CSV reconciliation**, AI-infrastructure options stress scenarios, and 13D/13G-checked position proposals.
+- **Enterprise controls.**
+  - **OIDC SSO** (PKCE + JWKS + group-to-role/clearance mapping + 15-minute JWTs), per-person tokens, and audited wall crossings.
+  - **Multi-pod Postgres Row-Level Security (RLS)**, entity-expanded restricted screening, MNPI ingestion flags, quarantined-reader taint, and fail-closed **OPA / Cedar / local-rules** policy hooks.
+  - Hash-chained audit log exported write-once (SEC Rule 204-2) to **S3 Object Lock / GCS** with optional **RFC 3161 timestamps**, plus a **warm Docker sandbox pool** with **gVisor / Kata** runtime support, Bedrock/Vertex residency, Kubernetes manifests, and Prometheus metrics.
 
-See [Research, Coverage & Decisions](docs/research-and-decisions.md) and [Operations](docs/operations.md). Seed a demo desk with `./examples/research-showcase.sh` against a running server.
+See [Phases 5–8: Guide & Reference](docs/phases-5-8.md), [Research, Coverage & Decisions](docs/research-and-decisions.md), and [Operations](docs/operations.md). Seed a demo desk with `./examples/research-showcase.sh` against a running server.
 
 <p align="center">
   <img src="docs/screenshots/overview.png" alt="cadre Control Room — Command Deck Overview" width="100%">
 </p>
 
 <details>
-<summary><strong>More Control Room views (Research &amp; Claims, Portfolio Risk &amp; Hierarchy Tree Board)</strong></summary>
+<summary><strong>More Control Room views (Research Matrix &amp; Citation Reader, Documents &amp; Redlines, Factor Risk &amp; What-If, Research &amp; Theses, Hierarchy Board)</strong></summary>
+
+<p align="center">
+  <img src="docs/screenshots/matrix.png" alt="cadre Control Room — Research Matrix and Side-by-Side Citation Reader" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/documents.png" alt="cadre Control Room — Hybrid Search, Deliverables & Filing Redlines" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/risk-analytics.png" alt="cadre Control Room — Live What-If Sizing, Factor & VaR Risk, Margin & Prime-Broker Reconciliation" width="100%">
+</p>
 
 <p align="center">
   <img src="docs/screenshots/research.png" alt="cadre Control Room — Theses, Kill Criteria & Verified Claims" width="100%">
@@ -68,6 +85,7 @@ Browse the **[Cadre Website](https://ncvedi.github.io/cadre/)** and hosted docum
 | [**Research, Coverage & Decisions**](docs/research-and-decisions.md) | Entities, sources, verified claims, bitemporal metrics, EDGAR, triggers, theses, forecasts, risk, proposals |
 | [**Operations**](docs/operations.md) | Compose/Kubernetes, Bedrock/Vertex, operators and roles, wall crossings, audit chain, metrics, backups |
 | [**Product & Harness Roadmap**](docs/roadmap.md) | Phases 5–8: Research Matrix, PDF/`pgvector`, live pollers, Best-of-N, Batch API, `.xlsx` models, factor risk, SSO/WORM |
+| [**Phases 5–8: Guide & Reference**](docs/phases-5-8.md) | How each Phase 5–8 capability works, how to configure it, its CLI and API, and its known limits |
 | [**Control Room API, CLI & Config**](docs/api-and-cli.md) | Full HTTP API reference with examples, CLI reference, authentication, and all `CADRE_*` env vars |
 
 ## Contents
@@ -171,9 +189,11 @@ Roles are data-driven (prompt, tool allowlist, primary & escalation models, step
 
 | Role | Model (escalation) | Claims | Core tools |
 | --- | --- | --- | --- |
-| `manager` | `claude-sonnet-5-5` (`claude-opus-5-5`) | `goal` and `workstream` tasks; any `escalated` task | `create_subtask`, `wait_for_subtasks`, `update_spec`, `resolve_escalation`, `request_spawn` |
-| `worker` | `claude-sonnet-5-5` (`claude-opus-5-5`) | `code`, `analysis`, `document`, `action` tasks | file tools, `run_command`, `memory_*`, `ask`, `block_on`, `submit_for_review` |
-| `reviewer` | `claude-opus-5-5` | tasks in `in_review` whose automated checks passed | `read_file`, `run_command`, `approve`, `request_changes` |
+| `manager` | `claude-sonnet-5-5` (`claude-opus-5-5`) | `goal` and `workstream` tasks; any `escalated` task | `create_subtask`, `create_subtasks`, `wait_for_subtasks`, `update_spec`, `resolve_escalation`, `request_spawn` |
+| `worker` | `claude-sonnet-5-5` (`claude-opus-5-5`) | `code`, `analysis`, `document`, `action` tasks | file/sandbox tools, `run_python`, EDGAR, `read_table`, `compare_filings`, `fill_matrix_cell`, `build_workbook`, `export_memo`, `submit_for_review` |
+| `reviewer` | `claude-opus-5-5` | tasks in `in_review` whose automated checks passed | `read_file`, `run_command`, `read_table`, `compare_filings`, `approve`, `request_changes` |
+| `judge` | `claude-opus-5-5` | `synthesis` tasks for Best-of-N ensembles | `ensemble_report`, `read_source`, `read_table`, `record_claim`, `submit_for_review` |
+| `red_team` | `claude-sonnet-5-5` (`claude-opus-5-5`) | adversarial `red_team` tasks on confident theses & trade proposals | `search_sources`, `compare_filings`, `record_claim`, `add_thesis_evidence`, EDGAR, `submit_for_review` |
 
 Tasks automatically escalate to the stronger model after 3 attempts or 2 failed review rounds. Managers never spawn agents directly — they submit a `request_spawn` record that the orchestrator evaluates against project concurrency caps and budgets.
 
@@ -183,14 +203,13 @@ Tasks automatically escalate to the stronger model after 3 attempts or 2 failed 
 
 `cadre serve` serves an embedded, zero-build institutional Control Room UI alongside a full JSON API:
 
-- **Portfolio & Command Deck (`#/portfolio`, `#/overview`):** Live telemetry ticker (`Swarm`, `Budget`, `Accepted`), 8-metric KPI strip with sparklines, cumulative spend vs. budget cap, throughput charts, live activity stream, pause/resume, emergency kill switch, and live budget/cap limits editor.
-- **Task Board (`#/board`):** Switchable **Kanban** and **Hierarchy Tree Table** (`Goal → Workstream → Subtask`) with kind and classification filters plus nested spend bars.
-- **Human Inbox (`#/inbox`):** Unified queue for held external tool calls, high-stakes approvals, escalated tasks, and reviewer spot checks (`sample_rate`).
+- **Portfolio, Risk & What-If (`#/portfolio`, `#/risk`, `#/overview`):** Live telemetry ticker (`Swarm`, `Budget`, `Accepted`), KPI strip, spend vs. budget cap, throughput charts, live activity stream, interactive **What-If trade sizing**, Ledoit-Wolf **Factor & VaR/CVaR risk**, **Reg-T vs. portfolio margin**, **prime-broker reconciliation**, and emergency kill switch.
+- **Research Matrix & Citation Reader (`#/matrix`, `#/research`, `#/documents`):** Parallel cross-document extraction grid where every cell is a verified claim opening a **side-by-side Citation Reader** scrolled to the exact highlighted page/table-cell/speaker span; **Hybrid `pgvector` + FTS search**; deterministic **10-Q/10-K filing redlines**; theses with kill criteria; IC memo exports (`.docx`/`.pptx`/HTML/MD/Typst) and downloadable formula-verified `.xlsx` workbooks.
+- **Task Board & Inbox (`#/board`, `#/inbox`):** Switchable **Kanban** and **Hierarchy Tree Table** (`Goal → Workstream → Subtask`), plus unified queue for held external tool calls, position proposals, escalations, and reviewer spot checks (`sample_rate`).
 - **Compliance & Information Barriers (`#/compliance`):** Live restricted-entity list editor, blocked-call counters, approved external outbox ledger, per-session clearance / max-label / taint matrix, and manager spawn governance log.
-- **Channels (`#/channels`):** Live operator and manager channels (`#managers`, `#project`, worker `ask` threads) with classification/taint badges and operator directive composer.
-- **Agents & Durable Step Replay (`#/agents`):** Filterable session ledger with a slide-over drawer showing every checkpointed step, initial brief/handoff, extended thinking, tool inputs/outputs, and per-agent stop controls.
+- **Channels, Agents & Replay (`#/channels`, `#/agents`):** Live operator/manager channels (`#managers`, `#project`, worker `ask` threads) and filterable session ledger with a slide-over **Durable Step Replay** drawer.
 - **Audit Log & Memory (`#/audit`, `#/memory`):** Searchable, classification-filtered append-only audit log with **CSV** and **JSONL** export, plus versioned Authoritative Project Spec editor and typed institutional memory.
-- **Authentication & Attribution:** Optional `CADRE_API_TOKEN` bearer-token auth gate (constant-time comparison) and configurable `x-cadre-user` operator identity recorded on every action.
+- **Authentication & Enterprise SSO:** Native **OIDC SSO** (PKCE + JWKS + group-to-role mapping + 15-minute JWTs), per-person SHA-256 operator tokens, or legacy `CADRE_API_TOKEN` bearer auth.
 
 ### CLI commands
 
@@ -215,6 +234,10 @@ Tasks automatically escalate to the stronger model after 3 attempts or 2 failed 
 | `cadre brief <project>` | Morning brief: theses, alerts, new verified figures, what waits on people |
 | `cadre risk [book]` · `cadre calibration` | Risk pack · forecast calibration by role and model |
 | `cadre edgar-backfill NVDA MU ...` | Load SEC XBRL facts point-in-time into the metric store |
+| `cadre docs ingest\|search\|redline\|matrix-*` | Layout-aware document ingestion, hybrid search, filing redlines, and Research Matrix |
+| `cadre live poll\|ensemble\|red-team\|sweep\|backtest\|taxonomy\|compare` | Pollers, Best-of-N ensembles, red team, Message Batches sweeps, walk-forward backtests, and harness diagnostics |
+| `cadre deliver workbook\|memo\|whatif\|factor\|margin\|recon\|pr-settings` | Formula-verified `.xlsx`, IC memos, what-if/factor/margin/recon, and GitHub/GitLab PR automation |
+| `cadre pod create\|assign\|list` · `cadre worm export\|list` | Multi-pod Postgres RLS isolation · S3 Object Lock / GCS WORM audit archival |
 
 ### HTTP API endpoints
 
@@ -357,7 +380,8 @@ The 5,000-agent run is bounded by the default 256 in-flight model-call semaphore
 
 ## Status & roadmap
 
-**Built and verified (mock model, real Postgres, 82 tests):**
+**Built and verified (mock model, real Postgres, 152 tests):**
+- Phases 5–8 ([guide](docs/phases-5-8.md)): layout-preserving PDF/HTML ingestion with cell-level citations, hybrid pgvector + full-text search, filing redlines, the research matrix and side-by-side citation reader; EDGAR and price pollers, transcripts, an MCP adapter pack, Best-of-N ensembles with a judge, the red-team role, Message Batches sweeps, walk-forward backtests and point-in-time fencing, the failure taxonomy and A/B eval comparison; formula-verified `.xlsx` models, IC memo export, what-if sizing, factor and covariance risk, Reg-T and portfolio margin, PB reconciliation, Slack/SMTP/Linear/Jira/FIX delivery and GitHub/GitLab PRs; OIDC SSO with short-lived JWTs, S3 Object Lock / GCS WORM export with RFC 3161 timestamps, pods isolated by Postgres row-level security, a warm sandbox pool with gVisor/Kata, and an OPA/Cedar/rules policy hook
 - Research substrate: entities and graph, sources, mechanically verified claims, citation-gated submissions, bitemporal metric store, EDGAR XBRL point-in-time loading, quarantined-reader taint
 - Coverage: signals, triggers and schedules, LISTEN/NOTIFY dispatch, theses with kill criteria, the change digest, webhook delivery, fan-out
 - Decisions: forecast ledger and calibration, model routing (upfront for high-stakes work, plus person-set routes), portfolio risk engine, approval-gated position proposals with 13D/13G checks
@@ -371,8 +395,8 @@ The 5,000-agent run is bounded by the default 256 in-flight model-call semaphore
 **Planned (see [docs/architecture.md](docs/architecture.md)):**
 - Live end-to-end verification and benchmark run against the production Anthropic API (request serialization and gateway logic are unit-tested; no live paid API run has been recorded in this repo yet)
 - Live runs against the Bedrock and Vertex endpoints (request construction is unit-tested only)
-- OIDC/SSO, an external policy engine, multi-tenant isolation, warm sandbox pools and Firecracker
-- Embedding search alongside full-text search, batch-API earnings-season mode, red-team and librarian roles, and historical replay eval suites on the metric store
+- Live runs of the Phase 5–8 integrations (identity providers, S3/GCS, Slack, GitHub, Voyage, Message Batches, a public TSA), which are tested against local mocks and published test vectors only; see [known limits](docs/phases-5-8.md#known-limits)
+- SAML (via an OIDC bridge today), OCR for scanned PDFs, and a librarian role
 - See [docs/roadmap-superpowered.md](docs/roadmap-superpowered.md) for the full plan and its status
 
 ---

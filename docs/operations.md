@@ -21,9 +21,20 @@
 
 If a pod dies, its agents come back through lease expiry and durable step replay.
 
-**Sandboxing in Kubernetes.** The `local` sandbox only isolates on macOS, where it uses `sandbox-exec`. On Linux it runs commands in the cadre process's own environment. In production, use one of these:
-- point `CADRE_SANDBOX=docker` at a dedicated Docker-compatible endpoint, ideally gVisor-backed (`DOCKER_HOST` or a sidecar), so agent commands run in `--network=none` containers;
-- run cadre pods under `runtimeClassName: gvisor` and accept pod-level isolation.
+**Sandboxing in Kubernetes & Warm Pools.** The `local` sandbox only isolates on macOS, where it uses `sandbox-exec`. On Linux it runs commands in the cadre process's own environment. In production, use:
+- `CADRE_SANDBOX=docker-pool` (with `CADRE_SANDBOX_POOL=4`) to keep pre-warmed hardened containers ready, syncing workspaces per command and wiping/destroying containers on close;
+- `CADRE_SANDBOX_RUNTIME=runsc` (gVisor) or `kata-fc` (Kata/Firecracker) on either `docker` or `docker-pool`;
+- or run cadre pods under `runtimeClassName: gvisor` for pod-level isolation.
+
+**Multi-pod isolation (Postgres Row-Level Security).** Separate teams or investment pods can share one Postgres cluster with database-enforced isolation:
+```bash
+cadre pod create alpha --max-agents 20
+cadre pod assign <project-id> alpha
+CADRE_POD=alpha CADRE_DB_ROLE=cadre_app cadre serve
+```
+Connect as a **non-superuser** role (`CADRE_DB_ROLE`) so Postgres RLS policies cannot be bypassed. Firm-wide projects (no pod) remain readable across pods.
+
+**External policy hook.** Set `CADRE_POLICY=opa|cedar|rules` (`CADRE_OPA_URL`, `CADRE_CEDAR_URL`, or `CADRE_POLICY_RULES`) to evaluate firm-owned rules before every tool call. Defaults to `CADRE_POLICY_FAIL=closed` so outages refuse tool execution rather than failing open.
 
 ## Model providers
 
@@ -61,6 +72,8 @@ cadre operator disable bob
 - The server sets the identity headers (`x-cadre-user`, role, clearance) from the token. Anything a client sends in those headers is discarded.
 - Only SHA-256 hashes of tokens are stored.
 
+**OIDC SSO.** Set `CADRE_OIDC_ISSUER`, `CADRE_OIDC_CLIENT_ID`, `CADRE_OIDC_CLIENT_SECRET`, `CADRE_OIDC_REDIRECT_URL`, `CADRE_OIDC_GROUP_MAP`, and `CADRE_JWT_SECRET` (32+ bytes) to enable authorization code + PKCE sign-in (`GET /auth/oidc/login`) against Okta, Entra ID, Google Workspace, Auth0, or Keycloak. IdP groups map to operator roles and clearances; cadre issues 15-minute JWTs (`CADRE_JWT_TTL_SECS`) backed by an 8-hour HttpOnly refresh cookie (`POST /auth/refresh`). Disabled operators remain locked out.
+
 ## Wall crossings
 
 A wall crossing raises one operator's clearance to `restricted` for one project, until it ends. Crossings and their endings are audited at `restricted`.
@@ -78,8 +91,8 @@ cadre wall end <crossing-id>
   - The serving orchestrator seals settled events, in id order, into a SHA-256 chain: `hash = sha256(prev_hash | canonical event)`.
   - `cadre audit verify` (or `GET /api/audit/verify`) recomputes the whole chain and reports the first missing or edited event.
   - That catches the one attack the triggers cannot stop: a superuser disabling them.
-- **Write-once sink.** With `CADRE_AUDIT_SINK_DIR` set, every sealed event is also appended, with its hashes, as a JSON line to a per-day file. Point the directory at WORM storage, such as an S3 bucket with Object Lock in compliance mode mounted through a CSI driver or a sync agent.
-- **Exports.** The Audit view exports CSV and JSONL. `cadre events` prints the log.
+- **Cloud WORM export & RFC 3161 timestamps (SEC Rule 204-2).** Configure `CADRE_WORM=s3|gcs|dir` (`CADRE_WORM_BUCKET`, `CADRE_WORM_RETENTION_DAYS=2192`, optional `CADRE_TSA_URL`) to export sealed JSONL batches directly to **AWS S3 Object Lock (Compliance Mode)**, **GCS retention lock**, or a read-only directory with third-party `.tsr` timestamp tokens (`cadre worm export|list`, `GET /api/audit/exports`). Local per-day copies via `CADRE_AUDIT_SINK_DIR` also remain supported.
+- **Exports.** The Audit view exports CSV and JSONL. `cadre events` prints the log. See [Phases 5–8: Guide & Reference](phases-5-8.md#phase-8-enterprise-security-identity--scale) for all enterprise flags.
 
 ## Monitoring
 

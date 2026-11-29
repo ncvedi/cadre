@@ -105,17 +105,33 @@
 | `GET /api/books/{name}/risk` | — | Risk pack (JSON and rendered text) |
 | `GET`, `POST /api/scenarios` | `{"name", "description", "shocks": {"market", "themes": {...}, "vol"}}` | Stress scenarios (built-in AI-infrastructure set when none are stored) |
 
-#### Institutional controls
+#### Institutional controls & enterprise (Phase 8)
 
 | Method & Path | Request Body / Query | Description |
 | --- | --- | --- |
+| `GET /auth/oidc/login`, `POST /auth/refresh` | OIDC PKCE flow / HttpOnly refresh cookie | SSO sign-in (Okta, Entra, Google, Auth0, Keycloak) and 15-minute JWT renewal |
 | `GET`, `POST /api/operators` | `{"name", "role", "clearance"}` | List or create operators (admin); the token is returned once |
 | `POST /api/operators/{name}/active` | `{"enabled": false}` | Disable or re-enable an operator |
 | `GET`, `POST /api/wall-crossings` | `?project=` / `{"operator", "project_id", "reason"}` | List or record wall crossings (compliance) |
 | `POST /api/wall-crossings/{id}/end` | — | End a crossing |
-| `GET /api/audit/verify` | — | Recompute the audit hash chain |
+| `GET /api/audit/verify`, `GET /api/audit/exports` | — | Recompute the audit hash chain; list WORM S3/GCS/dir archive batches |
+| `GET`, `POST /api/pods`, `POST /api/pods/{name}/assign` | `{"name", "max_agents"}` / `{"project_id"}` | Create Postgres RLS pods and assign projects |
 
-Write permissions by role are listed in [Operations](operations.md#operators-roles-and-clearances).
+#### Document intelligence, live harness & deliverables (Phases 5–7)
+
+| Method & Path | Purpose |
+| --- | --- |
+| `POST /api/projects/{id}/documents`, `GET /api/sources/{id}/segments?page=` | Layout-preserving PDF/HTML/transcript ingestion and page/table-cell/speaker segments |
+| `GET /api/projects/{id}/search?q=`, `POST /api/embeddings/backfill` | Hybrid FTS + `pgvector` Reciprocal Rank Fusion search and embedding backfill |
+| `POST /api/redlines`, `GET /api/redlines[/{id}]` | Deterministic section-by-section 10-Q/10-K redlines and materiality scores |
+| `POST/GET /api/projects/{id}/matrices`, `GET /api/matrices/{id}`, `POST /api/matrices/{id}/run`, `GET /api/claims/{id}/citation` | Research Matrix fan-out and side-by-side Citation Reader payload |
+| `GET /api/pollers`, `POST/GET /api/projects/{id}/ensembles`, `GET /api/ensembles/{id}`, `GET/POST /api/projects/{id}/red-team` | Poller status, Best-of-N ensembles with Judge, and automated Red Team runs |
+| `POST /api/projects/{id}/sweeps`, `GET /api/batches[/{id}]`, `POST /api/backtests`, `GET /api/backtests/{id}`, `GET /api/projects/{id}/taxonomy` | Message Batches sweeps, walk-forward point-in-time backtests, failure-mode taxonomy |
+| `POST /api/projects/{id}/workbooks`, `GET /api/projects/{id}/artifacts`, `GET /api/artifacts/{id}`, `GET /api/theses/{id}/export?format=` | Formula-verified `.xlsx` workbooks, downloadable artifacts, IC memo export (`html`/`docx`/`pptx`/`md`/`typst`) |
+| `POST /api/books/{name}/whatif`, `GET /api/books/{name}/factor-risk`, `GET /api/books/{name}/margin`, `POST/GET /api/books/{name}/recon` | Live What-If sizing, Ledoit-Wolf factor/VaR risk, Reg-T vs. portfolio margin, prime-broker reconciliation |
+| `GET/POST /api/projects/{id}/pr-settings`, `GET /api/projects/{id}/prs`, `POST /slack/interactions` | GitHub/GitLab PR merge-queue settings & status; signed Slack Approve/Reject callbacks |
+
+See [Phases 5–8: Guide & Reference](phases-5-8.md) for payload examples and full configuration variables. Write permissions by role are listed in [Operations](operations.md#operators-roles-and-clearances).
 
 ### Example API Calls
 
@@ -197,6 +213,13 @@ cadre brief <project-id> [--since-hours 24]
 cadre risk [BOOK]
 cadre calibration [--project <id>]
 cadre edgar-backfill TICKER... [--concept us-gaap-name]...
+
+# Phases 5–8 subcommands (see docs/phases-5-8.md for full flags)
+cadre docs ingest|search|reindex|redline|matrix-create|matrix-run|matrix-show ...
+cadre live poll|ensemble|red-team|sweep|batch-advance|backtest|backtest-report|taxonomy|compare ...
+cadre deliver workbook|memo|whatif|factor|margin|recon|pr-settings ...
+cadre pod create|assign|list ...
+cadre worm export|list ...
 ```
 
 ---
@@ -241,6 +264,8 @@ cadre edgar-backfill TICKER... [--concept us-gaap-name]...
 | `CADRE_TEST_ADMIN_URL` | `postgres://cadre:cadre@localhost:5432/postgres` | Postgres admin URL used by integration tests |
 | `CADRE_TEST_DOCKER` | *(unset)* | Set to `1` to run live Docker sandbox isolation tests |
 | `RUST_LOG` | `cadre=info,cadre_agent=info,warn` | Tracing log filter |
+
+> **Phases 5–8 variables:** Embedders (`CADRE_EMBEDDER`, `VOYAGE_API_KEY`), pollers (`CADRE_POLL_SECS`, `CADRE_EDGAR_AUTOFETCH`, `CADRE_PRICE_FEED_URL`, `CADRE_PB_DROP_DIR`), red team (`CADRE_RED_TEAM`, `CADRE_RED_TEAM_MIN_CONFIDENCE`), Slack/GitHub/Typst (`CADRE_SLACK_SIGNING_SECRET`, `CADRE_SLACK_USERS`, `GITHUB_TOKEN`, `CADRE_TYPST_BIN`), OIDC SSO (`CADRE_OIDC_*`, `CADRE_JWT_SECRET`), WORM (`CADRE_WORM`, `CADRE_WORM_BUCKET`, `CADRE_TSA_URL`), pods (`CADRE_POD`, `CADRE_DB_ROLE`), sandbox pool/runtime (`CADRE_SANDBOX=docker-pool`, `CADRE_SANDBOX_RUNTIME=runsc|kata-fc`), and policy engine (`CADRE_POLICY=opa|cedar|rules`, `CADRE_POLICY_FAIL=closed`) are documented in [Phases 5–8: Guide & Reference](phases-5-8.md).
 
 ### Built-in Runtime Timings
 
