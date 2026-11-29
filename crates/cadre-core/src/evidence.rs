@@ -313,9 +313,95 @@ fn scale_name(s: f64) -> &'static str {
     }
 }
 
+/// Verify a non-numeric clause/rule-span claim (Track C/D/E/F/H):
+/// checks that the exact clause quote exists in the source text and that an
+/// optional expected keyword/condition appears within the quote.
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct ClauseVerification {
+    pub verified: bool,
+    pub span: Option<(usize, usize)>,
+    pub note: String,
+}
+
+pub fn verify_clause_claim(
+    source_text: &str,
+    quote: &str,
+    required_term: Option<&str>,
+) -> ClauseVerification {
+    let Some(span) = locate_quote_raw(source_text, quote) else {
+        return ClauseVerification {
+            verified: false,
+            span: None,
+            note: "Clause quote not found in stored source".into(),
+        };
+    };
+    if let Some(term) = required_term {
+        if !quote.to_lowercase().contains(&term.to_lowercase()) {
+            return ClauseVerification {
+                verified: false,
+                span: Some(span),
+                note: format!("Clause found, but required term '{term}' missing from quote"),
+            };
+        }
+    }
+    ClauseVerification {
+        verified: true,
+        span: Some(span),
+        note: format!("Clause span verified at chars {}..{}", span.0, span.1),
+    }
+}
+
+/// Verify a structured API / feed / on-chain JSON claim against an expected
+/// JSON Pointer (e.g. `"/data/cpi_yoy"`) and optional numeric value within tolerance.
+pub fn verify_structured_feed_claim(
+    payload_json: &str,
+    pointer: &str,
+    expected_value: Option<f64>,
+    tol: f64,
+) -> Result<serde_json::Value, String> {
+    let doc: serde_json::Value =
+        serde_json::from_str(payload_json).map_err(|e| format!("invalid JSON snapshot: {e}"))?;
+    let got = doc
+        .pointer(pointer)
+        .cloned()
+        .ok_or_else(|| format!("JSON pointer '{pointer}' not found in snapshot"))?;
+    if let Some(exp) = expected_value {
+        let actual = got
+            .as_f64()
+            .ok_or_else(|| format!("value at '{pointer}' is not numeric"))?;
+        if (actual - exp).abs() > tol.max(exp.abs() * 0.005) {
+            return Err(format!(
+                "snapshot value {actual} at '{pointer}' does not match claimed {exp}"
+            ));
+        }
+    }
+    Ok(got)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn clause_and_structured_feed_verifiers_work() {
+        let rule = "Settlement occurs via BLS.gov initial CPI release before 13:30 UTC.";
+        let ok = verify_clause_claim(
+            rule,
+            "BLS.gov initial CPI release before 13:30 UTC",
+            Some("13:30 UTC"),
+        );
+        assert!(ok.verified);
+        let bad = verify_clause_claim(rule, "BLS.gov initial CPI release", Some("EST"));
+        assert!(!bad.verified);
+
+        let snap = r#"{"block": 21004500, "pool": {"tvl_usd": 42500000.0}}"#;
+        assert!(
+            verify_structured_feed_claim(snap, "/pool/tvl_usd", Some(42_500_000.0), 1.0).is_ok()
+        );
+        assert!(
+            verify_structured_feed_claim(snap, "/pool/tvl_usd", Some(50_000_000.0), 1.0).is_err()
+        );
+    }
 
     #[test]
     fn identifiers_are_not_figures() {

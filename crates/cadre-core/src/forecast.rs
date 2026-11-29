@@ -59,9 +59,75 @@ pub fn score_numeric(point: f64, p10: Option<f64>, p90: Option<f64>, actual: f64
     }
 }
 
+/// Market-relative prediction-market calibration score (Track D2):
+/// compares agent probability against live market price and closing line value.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+pub struct MarketSkillScore {
+    pub outcome: bool,
+    pub agent_brier: f64,
+    pub market_brier: f64,
+    /// Positive means Cadre beat the market (Brier Skill Score = 1 - brier_agent / brier_market).
+    pub brier_skill_vs_market: f64,
+    /// Positive means Cadre achieved better log-score than the market.
+    pub log_score_edge: f64,
+    /// Closing-line value edge (positive if market moved toward Cadre's side by close).
+    pub clv_edge: Option<f64>,
+    /// Realized net return per $1 risked when betting YES (if p > market) or NO (if p < market).
+    pub realized_net_pnl_per_unit: f64,
+}
+
+pub fn score_binary_vs_market(
+    agent_prob: f64,
+    market_prob: f64,
+    closing_line_prob: Option<f64>,
+    fee_bps: f64,
+    outcome: bool,
+) -> MarketSkillScore {
+    let p = agent_prob.clamp(0.01, 0.99);
+    let m = market_prob.clamp(0.01, 0.99);
+    let o = if outcome { 1.0 } else { 0.0 };
+    let agent_brier = (p - o).powi(2);
+    let market_brier = (m - o).powi(2);
+    let brier_skill = if market_brier > 1e-9 {
+        1.0 - (agent_brier / market_brier)
+    } else {
+        0.0
+    };
+    let agent_log = if outcome { p.ln() } else { (1.0 - p).ln() };
+    let market_log = if outcome { m.ln() } else { (1.0 - m).ln() };
+    let direction = if p >= m { 1.0 } else { -1.0 };
+    let clv_edge = closing_line_prob.map(|clv| direction * (clv.clamp(0.0, 1.0) - m));
+    let fee = fee_bps / 10_000.0;
+    let realized_pnl = if p >= m {
+        // Bought YES at m
+        (o - m) - m * fee
+    } else {
+        // Bought NO at (1 - m)
+        ((1.0 - o) - (1.0 - m)) - (1.0 - m) * fee
+    };
+    MarketSkillScore {
+        outcome,
+        agent_brier,
+        market_brier,
+        brier_skill_vs_market: brier_skill,
+        log_score_edge: agent_log - market_log,
+        clv_edge,
+        realized_net_pnl_per_unit: realized_pnl,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn binary_vs_market_measures_skill_and_clv() {
+        let s = score_binary_vs_market(0.75, 0.50, Some(0.68), 20.0, true);
+        assert!(s.brier_skill_vs_market > 0.7);
+        assert!(s.log_score_edge > 0.3);
+        assert!((s.clv_edge.unwrap() - 0.18).abs() < 1e-9);
+        assert!(s.realized_net_pnl_per_unit > 0.49);
+    }
 
     #[test]
     fn binary_scores() {

@@ -1,0 +1,6 @@
+apiVersion: v2
+name: cadre
+description: Cadre — Multi-Asset Governed Agent OS (Rust + Postgres + pgvector + RLS + WORM)
+type: application
+version: 0.2.0
+appVersion: "0.2.0"

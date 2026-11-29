@@ -13,6 +13,7 @@
 | Guide | Audience | What you'll find |
 | --- | --- | --- |
 | [**Getting Started**](getting-started.md) | Everyone | Docker/Postgres setup, building from source, mock & code demos, Control Room walkthrough, live Claude API runs, eval suites, and troubleshooting |
+| [**Multi-Asset Use Cases**](use-cases.md) | CIOs, PMs, Traders & CTOs | How Cadre turns financial enterprises agent-native across all 11 Vertical Packs (Equities, Quant, Prediction Markets, Commodities, Credit, Macro/FX, Vol, PE/VC, Real Estate, Crypto, Biotech/Litigation/ILS) |
 | [**Architecture**](architecture.md) | Engineers & Architects | System topology, Postgres task board & `SKIP LOCKED` claims, durable step replay, context handoffs, and crate map |
 | [**Platform Guide & Reference**](platform-guide.md) | Everyone | Document intelligence (layout ingestion, hybrid search, redlines, research matrix, citation reader), live pollers, ensembles and red team, batches, backtests, verified workbooks and memos, what-if and factor risk, margin and recon, delivery adapters and PRs, SSO, WORM export, pods, sandbox pool, policy engine, and known limits |
 | [**Research, Coverage & Decisions**](research-and-decisions.md) | Research & Investment Teams | Entities and the supply-chain graph, sources, mechanically verified claims, the bitemporal metric store, EDGAR XBRL, triggers, theses with kill criteria, forecasts and calibration, the portfolio risk engine, and position proposals |

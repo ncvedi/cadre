@@ -5,6 +5,7 @@
 # Guides
 
 - [Getting Started](getting-started.md)
+- [Multi-Asset Use Cases](use-cases.md)
 - [Architecture](architecture.md)
 - [Platform Guide & Reference](platform-guide.md)
 - [Research, Coverage & Decisions](research-and-decisions.md)

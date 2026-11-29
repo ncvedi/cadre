@@ -2,7 +2,7 @@
 
 [← Docs Index](README.md) · [Architecture](architecture.md) · [API, CLI & Config](api-and-cli.md)
 
-This guide covers Cadre's document intelligence, live data & testing harness, institutional deliverables & risk analytics, and enterprise security controls: how each capability works, how to turn it on, and its CLI, API and environment variables. Every item below is covered by tests against a real Postgres with the mock model (152 tests in total). External services (Anthropic, Voyage, identity providers, S3/GCS, GitHub, Slack, Linear, Jira, a TSA) are exercised against local mock servers and published test vectors. None has been run against the live service yet; see [Known limits](#known-limits).
+This guide covers Cadre's document intelligence, multi-asset core & Vertical Packs, live data & testing harness, institutional deliverables & risk analytics, and enterprise security controls: how each capability works, how to turn it on, and its CLI, API and environment variables. Every item below is covered by tests against a real Postgres with the mock model (**174 Rust tests + 2 Python SDK/MCP tests** in total). External services (Anthropic, Voyage, identity providers, S3/GCS, GitHub, Slack, Linear, Jira, a TSA) are exercised against local mock servers and published test vectors. None has been run against the live service yet; see [Known limits](#known-limits).
 
 ---
 
@@ -164,7 +164,7 @@ Run against local mocks, published test vectors or fakes only; **not yet run aga
 Further gaps:
 
 - **GitLab:** only unit-tested. The GitHub path is tested end to end against a mock API and a real local git remote.
-- **RFC 3161:** cadre checks the response status and stores the token. It does not verify the CMS signature; use `openssl ts -verify`.
+- **RFC 3161:** cadre verifies the DER `TimeStampResp` status, CMS `SignedData` OID, and SHA-256 imprint in-process (`verify_tsr_in_process`); full X.509 certificate-chain validation against a live TSA root remains external (`openssl ts -verify`).
 - **PDF:** no OCR (scanned PDFs are refused with a message). Rotated text is placed by origin only. Type3 glyph procedures are not interpreted.
 - **Hashing embedder:** lexical-semantic, not neural. Use Voyage for conceptual recall across very different wording.
 - **Workbook engine:** covers the functions listed above, not all of Excel. There is no LibreOffice cross-check (not installed on the build machine).

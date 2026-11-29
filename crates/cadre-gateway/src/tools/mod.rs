@@ -61,6 +61,7 @@ pub mod deliverables;
 pub mod documents;
 pub mod edgar;
 pub mod live;
+pub mod multi_asset;
 pub mod research;
 
 use std::collections::BTreeMap;
@@ -303,6 +304,7 @@ impl ToolGateway {
             .chain(documents::all())
             .chain(live::all())
             .chain(deliverables::all())
+            .chain(multi_asset::all())
         {
             g.register(t);
         }

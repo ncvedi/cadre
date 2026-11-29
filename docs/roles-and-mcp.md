@@ -21,6 +21,8 @@ cadre roles
 | `reviewer` | `claude-opus-5-5` | — | `high` | 30 | `confidential` | Yes | Any task in `in_review` whose automated checks passed (`require_checks: true`) |
 | `judge` | `claude-opus-5-5` | — | `high` | 40 | `confidential` | Yes | `synthesis` tasks for Best-of-N ensembles (`ready`, `changes_needed`) |
 | `red_team` | `claude-sonnet-5-5` | `claude-opus-5-5` | `high` | 50 | `confidential` | Yes | `red_team` adversarial reviews opened automatically on high-confidence theses & trade proposals |
+| `librarian` | `claude-sonnet-5-5` | `claude-opus-5-5` | `medium` | 40 | `confidential` | No | Curates institutional memory, deduplicates entity aliases/edges, and maintains document section indexes |
+| `auditor` | `claude-opus-5-5` | — | `high` | 35 | `restricted` | No | Continuous read-only compliance & provenance sampling (rule forensics, covenant traps, lookahead audits) |
 
 ### Automatic Model Escalation & Dispatch Priority
 - **Model escalation:** If a task reaches **3 attempts** or **2 failed review rounds**, the runtime automatically switches the claiming role to its `escalation_model`.
@@ -123,20 +125,23 @@ Every tool invocation passes through `ToolGateway` for role allowlisting, restri
 | | `post_external_message` | Always held for human approval; blocked for tainted sessions; approved payloads queue to `outbox` |
 | **Research** | `find_entity`, `upsert_entity`, `link_entities`, `graph_neighbors` | Entities with identifiers and aliases; the typed, sourced supply-chain graph |
 | | `add_source`, `search_sources`, `read_source`, `read_table` | Store layout-preserved PDFs/HTML/transcripts, hybrid `pgvector`+FTS search, read sources and parsed tables |
-| | `record_claim`, `search_claims` | Quoted (page/cell/speaker-attributed) or derived claims, verified mechanically on record; tainted authors' statements withheld |
-| | `compare_filings`, `fill_matrix_cell` | Deterministic section-by-section 10-Q/10-K redlines; bind verified claims into Research Matrix cells |
-| | `query_metric` | Bitemporal metric history as of a date (clamped automatically for point-in-time backtest tasks) |
+| | `list_sections`, `read_section`, `search_within_source` | TOC-level section navigation & targeted phrase search inside 150–400 page filings and indentures without blowing context |
+| | `record_claim`, `search_claims` | Quoted (page/cell/speaker-attributed), clause-span, structured-feed, or derived claims, verified mechanically on record |
+| | `compare_filings`, `fill_matrix_cell` | Deterministic section-by-section redlines (12 domain profiles); bind verified claims into Research Matrix cells |
+| | `query_metric` | Bitemporal metric & tensor curve history as of a date (clamped automatically for point-in-time backtest tasks) |
 | | `run_python` | Python in the network-less sandbox; scripts kept under `analysis/` |
 | | `edgar_lookup`, `edgar_filings`, `edgar_fetch_filing`, `edgar_xbrl_facts` | SEC EDGAR (layout-aware fetch with auto-redlining; screened against restricted list; refused in backtest mode) |
+| **Multi-Asset & Quant** | `audit_prediction_rule`, `solve_market_arb`, `size_kelly_book` | Prediction-market `rule_lawyer` ambiguity forensics, combinatorial LP arbitrage, and correlated fractional Kelly sizing |
+| | `verify_sd_balance`, `scan_covenants`, `lint_lookahead` | Physical commodity S&D balance conservation, credit LME covenant trap scanner, and Python/SQL static lookahead linter |
 | **Coverage & Ensembles** | `create_thesis`, `update_thesis`, `add_thesis_evidence` | Theses with kill criteria; audited confidence and status changes |
 | | `create_subtasks` | Fan one template out over up to 200 items within budget |
 | | `ensemble_report` | Mechanical comparison of Best-of-N member claims (agreements, disagreements, unique findings) for `judge` synthesis |
-| **Deliverables & Decisions** | `build_workbook`, `export_memo` | Formula-verified `.xlsx` models with Provenance sheet (hardcoded outputs rejected); IC memos in HTML, `.docx`, `.pptx`, MD, Typst |
-| | `make_forecast` | Numeric (point + 80% interval) or binary forecasts, scored against first-published values |
+| **Deliverables & Decisions** | `build_workbook`, `patch_workbook`, `export_memo` | Formula-verified `.xlsx` models & template-preserving cell patching with diffs and Provenance sheet; IC memos in HTML, `.docx`, `.pptx`, MD, Typst |
+| | `make_forecast` | Numeric (point + 80% interval) or binary forecasts, scored against first-published values and market CLV/Excess-Brier |
 | | `risk_report` | The book's risk pack (exposures, margin-call drawdown, stress scenarios, liquidity) |
 | | `propose_position` | Computes risk impact and 13D/13G compliance flags, then files an approval; only a person's approval queues the order |
 
-Analysis and document submissions are refused unless every claim is verified and every figure in the summary is backed by one (see [Research & Decisions](research-and-decisions.md) and the [Platform Guide](platform-guide.md)).
+Analysis and document submissions are refused unless every claim is verified and every figure in the summary is backed by one (see [Research & Decisions](research-and-decisions.md), [Multi-Asset Use Cases](use-cases.md), and the [Platform Guide](platform-guide.md)).
 
 ### Turnkey Python MCP Adapter Pack (`examples/mcp/`)
 
@@ -144,6 +149,10 @@ Ready-to-run, stdlib-only Python MCP servers ship in [`examples/mcp/`](https://g
 - `market_data.py` — `quote`, `daily_bars`, `fundamentals` (Polygon, FMP, FactSet/Bloomberg HTTP bridge, or offline fixture)
 - `warehouse.py` — read-only `SELECT`/`WITH` queries over SQLite, DuckDB, Snowflake, or BigQuery
 - `prime_broker.py` — `list_files`, `positions`, `cash`, `margin` from prime-broker drop directories
+- `prediction_markets.py` — `list_markets`, `resolution_rules`, `orderbook` (Polymarket Gamma/CLOB, Kalshi, or offline fixture)
+- `commodities.py` — `forward_curve`, `inventory_report`, `facility_outages`, `ais_chokepoint_queues`
+- `credit_macro.py` — `vintage_series`, `central_bank_statement`, `covenant_excerpt`
+- `crypto_onchain.py` — `funding_and_basis`, `token_unlocks`, `governance_proposal`
 
 Enable all three with `CADRE_MCP_CONFIG=examples/mcp/mcp.example.json`.
 

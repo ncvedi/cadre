@@ -4,6 +4,7 @@
 pub mod anthropic;
 pub mod batch;
 pub mod mock;
+pub mod openai_compat;
 pub mod platforms;
 
 use std::collections::HashMap;

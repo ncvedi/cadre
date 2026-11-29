@@ -198,6 +198,9 @@ are recomputed in code. Submissions with unverified or uncited figures are rejec
                     "search_sources",
                     "read_source",
                     "read_table",
+                    "list_sections",
+                    "read_section",
+                    "search_within_source",
                     "record_claim",
                     "search_claims",
                     "query_metric",
@@ -205,6 +208,7 @@ are recomputed in code. Submissions with unverified or uncited figures are rejec
                     "compare_filings",
                     "fill_matrix_cell",
                     "build_workbook",
+                    "patch_workbook",
                     "export_memo",
                     "edgar_lookup",
                     "edgar_filings",
@@ -214,6 +218,12 @@ are recomputed in code. Submissions with unverified or uncited figures are rejec
                     "add_thesis_evidence",
                     "risk_report",
                     "propose_position",
+                    "audit_prediction_rule",
+                    "solve_market_arb",
+                    "size_kelly_book",
+                    "verify_sd_balance",
+                    "scan_covenants",
+                    "lint_lookahead",
                 ]),
                 max_steps: 60,
                 clearance: Classification::Confidential,
@@ -262,10 +272,16 @@ missing or contradicted by other sources, and does the conclusion follow? Call a
                     "search_sources",
                     "read_source",
                     "read_table",
+                    "list_sections",
+                    "read_section",
+                    "search_within_source",
                     "search_claims",
                     "query_metric",
                     "run_python",
                     "compare_filings",
+                    "lint_lookahead",
+                    "audit_prediction_rule",
+                    "scan_covenants",
                 ]),
                 max_steps: 30,
                 clearance: Classification::Confidential,
@@ -345,6 +361,92 @@ Finish with a summary that ranks the risks by how much they would change the dec
                     require_checks: false,
                 },
                 uses_sandbox: true,
+            },
+        );
+
+        roles.insert(
+            "librarian".into(),
+            RoleConfig {
+                name: "librarian".into(),
+                model: "claude-sonnet-5-5".into(),
+                escalation_model: Some("claude-opus-5-5".into()),
+                effort: Some("medium".into()),
+                max_tokens: 12_000,
+                prompt: "You are the firm's librarian agent. You curate institutional memory, \
+deduplicate entity aliases and supply-chain edges, verify stale conventions against primary sources, \
+and maintain clean section indexes across stored documents."
+                    .into(),
+                tools: all(&[
+                    "get_task",
+                    "update_progress",
+                    "find_entity",
+                    "upsert_entity",
+                    "link_entities",
+                    "graph_neighbors",
+                    "search_sources",
+                    "read_source",
+                    "list_sections",
+                    "read_section",
+                    "search_within_source",
+                    "search_claims",
+                    "memory_search",
+                    "memory_write",
+                    "submit_for_review",
+                ]),
+                max_steps: 40,
+                clearance: Classification::Confidential,
+                claims: ClaimRule {
+                    clauses: vec![ClaimClause {
+                        state: TaskState::Ready,
+                        kinds: vec![TaskKind::Document],
+                    }],
+                    require_checks: false,
+                },
+                uses_sandbox: false,
+            },
+        );
+
+        roles.insert(
+            "auditor".into(),
+            RoleConfig {
+                name: "auditor".into(),
+                model: "claude-opus-5-5".into(),
+                escalation_model: None,
+                effort: Some("high".into()),
+                max_tokens: 12_000,
+                prompt:
+                    "You are the continuous compliance & evidence auditor. You sample completed \
+deliverables, verify claim provenance, scan for covenant/rule traps or lookahead leakage, check \
+restricted-entity adherence, and report discrepancies without altering primary work."
+                        .into(),
+                tools: all(&[
+                    "get_task",
+                    "list_tasks",
+                    "search_sources",
+                    "read_source",
+                    "list_sections",
+                    "read_section",
+                    "search_within_source",
+                    "search_claims",
+                    "query_metric",
+                    "audit_prediction_rule",
+                    "scan_covenants",
+                    "lint_lookahead",
+                    "risk_report",
+                    "memory_search",
+                    "escalate",
+                    "submit_for_review",
+                ]),
+                max_steps: 35,
+                clearance: Classification::Restricted,
+                claims: ClaimRule {
+                    clauses: vec![ClaimClause {
+                        state: TaskState::InReview,
+                        kinds: vec![TaskKind::RedTeam],
+                    }],
+                    require_checks: true,
+                },
+                uses_sandbox: false,
             },
         );
 

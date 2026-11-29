@@ -4,6 +4,7 @@ mod api;
 mod api_deliver;
 mod api_docs;
 mod api_live;
+mod api_multi_asset;
 mod config;
 mod deliver_cli;
 mod demo;
@@ -132,6 +133,12 @@ enum Cmd {
     /// Export the sealed audit chain to write-once storage (S3 Object Lock, GCS, directory).
     #[command(subcommand)]
     Worm(enterprise_cli::WormCmd),
+    /// Manage multi-asset Vertical Packs (prediction markets, commodities, credit, quant, etc.).
+    #[command(subcommand)]
+    Pack(api_multi_asset::PackCmd),
+    /// Quant & multi-asset deterministic checkers (lookahead linter, DSR/PBO, rule forensics, covenants).
+    #[command(subcommand)]
+    Quant(api_multi_asset::QuantCmd),
 }
 
 #[derive(Subcommand)]
@@ -347,6 +354,8 @@ async fn main() -> Result<()> {
         Cmd::Deliver(c) => deliver_cli::run(c).await?,
         Cmd::Pod(c) => enterprise_cli::pod(c).await?,
         Cmd::Worm(c) => enterprise_cli::worm(c).await?,
+        Cmd::Pack(c) => api_multi_asset::run_pack_cmd(c).await?,
+        Cmd::Quant(c) => api_multi_asset::run_quant_cmd(c).await?,
     }
     Ok(())
 }

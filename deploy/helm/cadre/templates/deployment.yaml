@@ -1,0 +1,35 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-cadre
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: cadre
+  template:
+    metadata:
+      labels:
+        app: cadre
+    spec:
+      containers:
+        - name: cadre
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          args: ["serve", "--bind", "0.0.0.0:7878"]
+          ports:
+            - containerPort: 7878
+              name: http
+          env:
+            - name: CADRE_MODEL
+              value: {{ .Values.model.provider | quote }}
+            - name: CADRE_MAX_AGENTS
+              value: {{ .Values.model.maxAgents | quote }}
+            {{- if .Values.airgap.enabled }}
+            - name: CADRE_AIRGAP
+              value: "1"
+            - name: CADRE_OPENAI_BASE_URL
+              value: {{ .Values.airgap.openaiBaseUrl | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

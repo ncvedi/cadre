@@ -15,6 +15,7 @@ pub mod tools;
 pub use model::{
     anthropic::AnthropicProvider,
     mock::MockProvider,
+    openai_compat::{validate_airgap_endpoint, OpenAiCompatProvider},
     platforms::{BedrockProvider, VertexProvider},
     Completion, GatewayError, ModelGateway, Prices,
 };

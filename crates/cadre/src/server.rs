@@ -364,6 +364,7 @@ pub(crate) fn router(app: Arc<App>) -> Router {
         .merge(crate::api_docs::routes())
         .merge(crate::api_live::routes())
         .merge(crate::api_deliver::routes())
+        .merge(crate::api_multi_asset::routes())
         .merge(crate::sso::routes())
         .layer(middleware::from_fn_with_state(app.clone(), auth))
         .with_state(app)

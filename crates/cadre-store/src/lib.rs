@@ -22,6 +22,7 @@ pub mod live;
 pub mod memory;
 pub mod messages;
 pub mod metrics;
+pub mod multi_asset;
 pub mod pods;
 pub mod projects;
 pub mod research;
@@ -48,6 +49,9 @@ pub use live::{BatchRequestRow, EnsembleMember, TaskOptions};
 pub use memory::MemoryEntry;
 pub use messages::{ChatMessage, OutboxEntry};
 pub use metrics::{ProjectMetrics, RoleModelCost, Series, SeriesPoint};
+pub use multi_asset::{
+    CatalystRow, EnabledPackRow, HoldoutVaultRow, NewTrial, PromptVersionRow, SteeringCmd, TrialRow,
+};
 pub use research::{
     Claim, Edge, Entity, MetricPoint, NewClaim, NewEntity, NewMetricPoint, NewSource, Source,
     SourceHit,

@@ -220,7 +220,26 @@ cadre live poll|ensemble|red-team|sweep|batch-advance|backtest|backtest-report|t
 cadre deliver workbook|memo|whatif|factor|margin|recon|pr-settings ...
 cadre pod create|assign|list ...
 cadre worm export|list ...
+cadre pack list|show|enable ...
+cadre quant lint|dsr|rule-audit|covenants ...
 ```
+
+### Multi-Asset, Quant, SSE Streaming & Mid-Flight Steering Endpoints
+
+| Method & Path | Purpose |
+| --- | --- |
+| `GET /api/packs`, `GET /api/packs/{id}` | List or inspect the 11 built-in asset-class Vertical Packs |
+| `GET`, `POST /api/projects/{id}/packs` | List or enable Vertical Packs on a project |
+| `POST /api/projects/{id}/trials` | Record an alpha trial in the Global Trial Registry and compute DSR/PBO + optional lookahead lint |
+| `POST /api/projects/{id}/holdout/configure`, `/holdout/consume` | Configure or atomically consume a Holdout Data Vault query budget (fail-closed) |
+| `POST /api/projects/{id}/envelopes`, `/envelopes/{name}/check` | Upsert or atomically evaluate/charge a policy-bounded execution envelope |
+| `GET`, `POST /api/projects/{id}/catalysts` | List or schedule catalyst calendar events across asset classes |
+| `GET`, `POST /api/prompts` | List or publish versioned role prompts with canary rollout weights |
+| `GET /api/projects/{id}/stream` | Live Server-Sent Events (`text/event-stream`) feed of project metrics & audit events |
+| `POST /api/agents/{id}/steer` | Issue mid-flight `pause`, `resume`, or `nudge` steering commands to a running agent |
+| `POST /api/tools/multi-asset/{op}` | Direct deterministic calculations (`rule_audit`, `combinatorial_arb`, `kelly_sizing`, `sd_balance`, `curve_analysis`, `processing_margin`, `physical_paper_recon`, `covenant_scan`, `recovery_waterfall`, `fixed_income_risk`, `higher_greeks`, `vol_surface_no_arb`, `fund_pacing`, `real_estate_stress`, `crypto_risk`, `three_statements`, `forensic_screen`, `pod_drawdown`, `lookahead_lint`, `profiled_redline`, `latency_gate`, `tca_capacity`, `fdr`) |
+
+> **Python SDK (`sdk/python/`):** `from cadre_sdk import Desk` wraps the Control Room HTTP & SSE endpoints with zero third-party dependencies.
 
 ---
 
@@ -234,7 +253,9 @@ cadre worm export|list ...
 | `CADRE_DATA_DIR` | `./.cadre` | Task worktrees and local state |
 | `CADRE_BIND` | `127.0.0.1:7878` | Control Room bind address |
 | `CADRE_API_TOKEN` | *(unset)* | Require Bearer token auth on `/api/*` |
-| `CADRE_MODEL` | `anthropic` if `ANTHROPIC_API_KEY` set, else `mock` | Provider, or a comma-separated failover list: `anthropic`, `bedrock`, `vertex`, `mock` |
+| `CADRE_MODEL` | `anthropic` if `ANTHROPIC_API_KEY` set, else `mock` | Provider, or a comma-separated failover list: `anthropic`, `bedrock`, `vertex`, `openai_compat` (`vllm`/`local`), `mock` |
+| `CADRE_OPENAI_BASE_URL`, `CADRE_OPENAI_API_KEY`, `CADRE_OPENAI_MODEL` | *(unset)* | Private OpenAI-compatible inference endpoint (`vLLM`, `SGLang`, `TensorRT-LLM`, `LiteLLM`) |
+| `CADRE_AIRGAP` | `0` | When `1`, refuses any non-loopback / non-RFC1918 / non-internal VPC model endpoint at startup |
 | `ANTHROPIC_API_KEY` | *(unset)* | Anthropic Messages API key |
 | `ANTHROPIC_BASE_URL` | `https://api.anthropic.com` | Anthropic API endpoint |
 | `CADRE_REFUSAL_FALLBACK` | `1` | Enable server-side refusal fallback header (`0` to disable) |

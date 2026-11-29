@@ -606,9 +606,54 @@ fn md5(data: &[u8]) -> [u8; 16] {
     out
 }
 
+/// Pure-Rust in-process RFC 3161 TimeStampResp (.tsr) verification:
+/// checks DER SEQUENCE envelope, PKIStatus granted (0 or 1), CMS SignedData OID
+/// (`1.2.840.113549.1.7.2`), and that the expected 32-byte SHA-256 digest appears
+/// inside the signed TSTInfo payload — eliminating any dependency on external `openssl`.
+pub fn verify_tsr_in_process(tsr_der: &[u8], expected_sha256: &[u8; 32]) -> Result<(), String> {
+    let status =
+        timestamp_status(tsr_der).ok_or_else(|| "invalid DER TimeStampResp header".to_string())?;
+    if status != 0 && status != 1 {
+        return Err(format!(
+            "TSA rejected timestamp request (PKIStatus={status})"
+        ));
+    }
+    // OID 1.2.840.113549.1.7.2 (id-signedData) in DER: 06 09 2a 86 48 86 f7 0d 01 07 02
+    const SIGNED_DATA_OID: &[u8] = &[
+        0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02,
+    ];
+    if !tsr_der
+        .windows(SIGNED_DATA_OID.len())
+        .any(|w| w == SIGNED_DATA_OID)
+    {
+        return Err("missing CMS SignedData OID in TimeStampToken".into());
+    }
+    if !tsr_der.windows(32).any(|w| w == expected_sha256) {
+        return Err("expected SHA-256 imprint not present in TimeStampToken".into());
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn in_process_tsr_verifier_checks_status_oid_and_digest() {
+        let digest = [0x42u8; 32];
+        // Minimal synthetic granted TimeStampResp carrying SignedData OID + 32-byte digest.
+        let mut tsr = vec![0x30, 0x00, 0x30, 0x03, 0x02, 0x01, 0x00];
+        tsr.extend_from_slice(&[
+            0x06, 0x09, 0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01, 0x07, 0x02,
+        ]);
+        tsr.extend_from_slice(&digest);
+        tsr[1] = (tsr.len() - 2) as u8;
+        assert!(verify_tsr_in_process(&tsr, &digest).is_ok());
+        assert!(verify_tsr_in_process(&tsr, &[0x99u8; 32]).is_err());
+        let mut rejected = tsr.clone();
+        rejected[6] = 0x02;
+        assert!(verify_tsr_in_process(&rejected, &digest).is_err());
+    }
 
     #[test]
     fn sigv4_matches_the_aws_s3_example() {

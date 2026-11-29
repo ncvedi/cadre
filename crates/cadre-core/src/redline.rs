@@ -597,9 +597,251 @@ pub fn redline(previous: &str, current: &str, threshold: f64) -> Redline {
     }
 }
 
+/// Multi-asset document redlining profiles (Tracks B, C, D, E, F, H).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RedlineProfile {
+    SecFiling,
+    PredictionRule,
+    CreditIndenture,
+    IsdaTariff,
+    CentralBankStatement,
+    LeaseAgreement,
+    DaoGovernance,
+    SmartContract,
+    ClinicalProtocol,
+    CourtBrief,
+    ExchangeSpec,
+    FeeSchedule,
+}
+
+impl RedlineProfile {
+    pub fn from_name(s: &str) -> Self {
+        match s.to_ascii_lowercase().as_str() {
+            "prediction_rule" => Self::PredictionRule,
+            "credit_indenture" => Self::CreditIndenture,
+            "isda_tariff" => Self::IsdaTariff,
+            "central_bank_statement" => Self::CentralBankStatement,
+            "lease_agreement" => Self::LeaseAgreement,
+            "dao_governance" => Self::DaoGovernance,
+            "smart_contract" => Self::SmartContract,
+            "clinical_protocol" => Self::ClinicalProtocol,
+            "court_brief" => Self::CourtBrief,
+            "exchange_spec" => Self::ExchangeSpec,
+            "fee_schedule" => Self::FeeSchedule,
+            _ => Self::SecFiling,
+        }
+    }
+
+    pub fn signal_kind(&self) -> &'static str {
+        match self {
+            Self::SecFiling => "filing_redline",
+            Self::PredictionRule => "rule_redline",
+            Self::CreditIndenture => "covenant_redline",
+            Self::IsdaTariff => "tariff_contract_redline",
+            Self::CentralBankStatement => "policy_statement_redline",
+            Self::LeaseAgreement => "lease_redline",
+            Self::DaoGovernance => "governance_redline",
+            Self::SmartContract => "contract_upgrade_redline",
+            Self::ClinicalProtocol => "clinical_protocol_redline",
+            Self::CourtBrief => "docket_redline",
+            Self::ExchangeSpec => "exchange_spec_redline",
+            Self::FeeSchedule => "fee_schedule_redline",
+        }
+    }
+
+    fn domain_phrases(&self) -> &'static [(&'static str, &'static str, f64)] {
+        match self {
+            Self::SecFiling => &[],
+            Self::PredictionRule => &[
+                ("clarification", "rule clarification", 0.35),
+                ("sole discretion", "discretionary override", 0.45),
+                ("void", "void/cancel rule change", 0.45),
+                ("50-50", "split settlement rule", 0.40),
+                ("fallback", "fallback source change", 0.30),
+                ("cutoff", "settlement cutoff shift", 0.35),
+                ("revised", "revision rule change", 0.30),
+            ],
+            Self::CreditIndenture => &[
+                ("unrestricted subsidiary", "J.Crew UnSub basket", 0.50),
+                ("open market purchase", "Serta uptier carveout", 0.50),
+                ("release of guarantee", "Chewy guarantee release", 0.45),
+                ("sacred right", "sacred right modification", 0.50),
+                ("subordinat", "lien/payment subordination", 0.45),
+                ("priming", "priming debt permission", 0.45),
+                ("covenant", "covenant modification", 0.30),
+            ],
+            Self::IsdaTariff => &[
+                ("force majeure", "force majeure change", 0.45),
+                ("take-or-pay", "take-or-pay minimum change", 0.35),
+                ("tariff", "tariff rate shift", 0.35),
+                ("sanction", "sanctions clause change", 0.45),
+                ("delivery point", "delivery hub change", 0.35),
+                ("demurrage", "demurrage/laycan shift", 0.30),
+            ],
+            Self::CentralBankStatement => &[
+                ("elevated", "inflation language (hawkish)", 0.25),
+                ("patient", "patience language (dovish)", 0.25),
+                ("further tightening", "tightening bias (hawkish)", 0.45),
+                ("cuts", "easing signal (dovish)", 0.40),
+                ("balance sheet", "QT/QE balance-sheet shift", 0.35),
+                ("labor market", "labor-market reassessment", 0.30),
+                (
+                    "risks are roughly in balance",
+                    "dual-mandate balance shift",
+                    0.35,
+                ),
+            ],
+            Self::LeaseAgreement => &[
+                ("co-tenancy", "co-tenancy trigger", 0.40),
+                ("termination option", "early termination right", 0.45),
+                ("escalat", "rent escalator change", 0.30),
+                ("pass-through", "CAM/NNN pass-through shift", 0.30),
+            ],
+            Self::DaoGovernance | Self::SmartContract => &[
+                ("upgrade", "proxy/contract upgrade", 0.45),
+                ("timelock", "timelock parameter change", 0.45),
+                ("fee switch", "protocol fee switch", 0.40),
+                ("mint", "token mint/emission change", 0.50),
+                ("oracle", "oracle feed modification", 0.45),
+                ("multisig", "admin multisig change", 0.40),
+            ],
+            Self::ClinicalProtocol => &[
+                ("primary endpoint", "primary endpoint change", 0.55),
+                ("enrollment", "trial enrollment modification", 0.35),
+                ("adverse event", "safety/adverse-event change", 0.45),
+                ("futility", "futility/interim-analysis change", 0.45),
+            ],
+            Self::CourtBrief => &[
+                ("summary judgment", "summary judgment shift", 0.45),
+                ("injunction", "injunctive relief change", 0.45),
+                ("damages", "damages calculation change", 0.35),
+                ("dismiss", "dismissal/standing shift", 0.45),
+            ],
+            Self::ExchangeSpec | Self::FeeSchedule => &[
+                ("rebate", "maker rebate tier change", 0.40),
+                ("taker fee", "taker fee tier change", 0.40),
+                ("message type", "wire message schema change", 0.45),
+                ("deprecated", "field/endpoint deprecation", 0.40),
+                ("add-on", "volume tier add-on change", 0.35),
+            ],
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ProfiledRedline {
+    pub profile: RedlineProfile,
+    pub signal_kind: String,
+    pub base: Redline,
+    pub domain_flags: Vec<String>,
+    pub policy_tone_delta: Option<f64>, // +hawkish / -dovish for CentralBankStatement
+}
+
+/// Profile-aware multi-asset redline combining deterministic sentence diffing with
+/// domain-specific materiality signals (prediction rules, indentures, FOMC, exchange specs, etc.).
+pub fn compare_with_profile(
+    profile: RedlineProfile,
+    old_text: &str,
+    new_text: &str,
+    threshold: f64,
+) -> ProfiledRedline {
+    let mut base = redline(old_text, new_text, threshold);
+    let mut domain_flags = vec![];
+    let mut extra_mat = 0.0_f64;
+
+    let mut changed_text = String::new();
+    for sec in &base.sections {
+        for ch in &sec.changes {
+            match ch {
+                Change::Added { text } => {
+                    changed_text.push_str(text);
+                    changed_text.push('\n');
+                }
+                Change::Changed { after, .. } => {
+                    changed_text.push_str(after);
+                    changed_text.push('\n');
+                }
+                Change::Removed { .. } => {}
+            }
+        }
+    }
+    let low_added = changed_text.to_lowercase();
+    for (pat, label, boost) in profile.domain_phrases() {
+        if low_added.contains(pat) {
+            domain_flags.push((*label).to_string());
+            extra_mat = (extra_mat + boost).min(1.0);
+        }
+    }
+    if extra_mat > 0.0 {
+        base.max_materiality = (base.max_materiality + extra_mat).min(1.0);
+        if base.material.is_empty() && base.max_materiality >= threshold {
+            if let Some(first_changed) = base.sections.iter().find(|s| !s.changes.is_empty()) {
+                base.material.push(first_changed.key.clone());
+            }
+        }
+    }
+
+    let policy_tone_delta = if profile == RedlineProfile::CentralBankStatement {
+        let hawkish = [
+            "elevated",
+            "tightening",
+            "restrictive",
+            "higher for longer",
+            "inflation risks",
+        ];
+        let dovish = [
+            "patient",
+            "cuts",
+            "easing",
+            "accommodative",
+            "cooling",
+            "downside risks to employment",
+        ];
+        let score = |txt: &str| -> f64 {
+            let l = txt.to_lowercase();
+            let h = hawkish.iter().filter(|p| l.contains(**p)).count() as f64;
+            let d = dovish.iter().filter(|p| l.contains(**p)).count() as f64;
+            h - d
+        };
+        Some(score(new_text) - score(old_text))
+    } else {
+        None
+    };
+
+    ProfiledRedline {
+        profile,
+        signal_kind: profile.signal_kind().into(),
+        base,
+        domain_flags,
+        policy_tone_delta,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn profiled_redlines_detect_credit_prediction_and_central_bank_shifts() {
+        let cb = compare_with_profile(
+            RedlineProfile::CentralBankStatement,
+            "Inflation remains elevated and further tightening may be appropriate.",
+            "Inflation is cooling and the committee is patient as downside risks to employment rise.",
+            0.2,
+        );
+        assert_eq!(cb.signal_kind, "policy_statement_redline");
+        assert!(cb.policy_tone_delta.unwrap() < 0.0);
+
+        let pm = compare_with_profile(
+            RedlineProfile::PredictionRule,
+            "Resolves YES based on official BLS release.",
+            "Clarification: resolves YES based on official BLS release or at the sole discretion of the oracle.",
+            0.2,
+        );
+        assert_eq!(pm.signal_kind, "rule_redline");
+        assert!(pm.domain_flags.iter().any(|f| f.contains("discretionary")));
+    }
 
     const Q2: &str = "PART I\nItem 1A. Risk Factors\nWe depend on TSMC for wafer supply. Demand for our products may fluctuate. \
 Our largest customer accounted for 12% of revenue in fiscal 2025.\n\

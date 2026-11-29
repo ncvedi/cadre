@@ -22,7 +22,8 @@ use cadre_agent::{Deps, Settings};
 use cadre_core::{ModelProvider, Roles};
 use cadre_gateway::{
     AnthropicProvider, BedrockProvider, DockerSandbox, LocalSandbox, MockProvider, ModelGateway,
-    Prices, SandboxProvider, ToolConfig, ToolGateway, VertexProvider, Workspaces,
+    OpenAiCompatProvider, Prices, SandboxProvider, ToolConfig, ToolGateway, VertexProvider,
+    Workspaces,
 };
 use cadre_store::Store;
 
@@ -137,6 +138,12 @@ pub async fn build(o: &Overrides) -> Result<Arc<Deps>> {
             "vertex" => match VertexProvider::from_env() {
                 Some(p) => providers.push(Arc::new(p)),
                 None => bail!("CADRE_MODEL includes vertex but CADRE_VERTEX_PROJECT is not set"),
+            },
+            "openai_compat" | "vllm" | "local" => match OpenAiCompatProvider::from_env()? {
+                Some(p) => providers.push(Arc::new(p)),
+                None => bail!(
+                    "CADRE_MODEL includes {choice} but CADRE_OPENAI_BASE_URL is not set"
+                ),
             },
             "mock" => {
                 let ms = std::env::var("CADRE_MOCK_LATENCY_MS")
