@@ -67,6 +67,7 @@ Browse the **[Cadre Website](https://ncvedi.github.io/cadre/)** and hosted docum
 | [**Roles, Tools & MCP**](docs/roles-and-mcp.md) | Custom `CADRE_ROLES` JSON schema, built-in tool catalog, stdio MCP server config (`CADRE_MCP_CONFIG`) |
 | [**Research, Coverage & Decisions**](docs/research-and-decisions.md) | Entities, sources, verified claims, bitemporal metrics, EDGAR, triggers, theses, forecasts, risk, proposals |
 | [**Operations**](docs/operations.md) | Compose/Kubernetes, Bedrock/Vertex, operators and roles, wall crossings, audit chain, metrics, backups |
+| [**Product & Harness Roadmap**](docs/roadmap.md) | Phases 5–8: Research Matrix, PDF/`pgvector`, live pollers, Best-of-N, Batch API, `.xlsx` models, factor risk, SSO/WORM |
 | [**Control Room API, CLI & Config**](docs/api-and-cli.md) | Full HTTP API reference with examples, CLI reference, authentication, and all `CADRE_*` env vars |
 
 ## Contents

@@ -16,6 +16,7 @@
 | [**Roles, Tools & MCP**](roles-and-mcp.md) | Platform Engineers | Built-in role design, custom `CADRE_ROLES` JSON schema, built-in tool catalog, and integrating internal data sources via stdio MCP servers (`CADRE_MCP_CONFIG`) |
 | [**Research, Coverage & Decisions**](research-and-decisions.md) | Research & Investment Teams | Entities and the supply-chain graph, sources, mechanically verified claims, the bitemporal metric store, EDGAR XBRL, triggers, theses with kill criteria, forecasts and calibration, the portfolio risk engine, and position proposals |
 | [**Operations**](operations.md) | Platform & Compliance | Compose and Kubernetes deployment, Bedrock/Vertex providers, operators and roles, wall crossings, the hash-chained audit log and WORM sink, metrics, backup and recovery |
+| [**Product & Harness Roadmap**](roadmap.md) | Contributors & CTOs | Competitor-benchmarked Phases 5–8 (Research Matrix, PDF/pgvector, live EDGAR pollers, Best-of-N & red-team debate, Batch API, `.xlsx` verification, factor risk, SSO/S3 WORM) and Harness Engineering |
 | [**Control Room API, CLI & Config**](api-and-cli.md) | Operators & Integrators | Full HTTP JSON API reference with curl examples, CLI command & flag reference, authentication (`CADRE_API_TOKEN`), and environment variable reference |
 
 ---

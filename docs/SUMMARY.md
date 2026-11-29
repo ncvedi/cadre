@@ -10,7 +10,8 @@
 - [Roles, Tools & MCP](roles-and-mcp.md)
 - [Research, Coverage & Decisions](research-and-decisions.md)
 - [Operations: Deployment, Access & Records](operations.md)
-- [Roadmap: from swarm to research OS](roadmap-superpowered.md)
+- [Product & Harness Roadmap (Phases 5–8)](roadmap.md)
+- [Archive: From Swarm to Research OS (Phases 0–4)](roadmap-superpowered.md)
 
 # Reference
 
