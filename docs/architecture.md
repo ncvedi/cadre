@@ -1,4 +1,4 @@
-# Cadre Architecture & Roadmap
+# Cadre Architecture
 
 [← Docs Index](README.md) · [Getting Started](getting-started.md) · [Security & Compliance →](security-and-compliance.md)
 
@@ -66,16 +66,16 @@ Cadre is designed for high-trust, regulated environments (such as investment adv
 
 ---
 
-## Phased Roadmap
+## Platform Capabilities & Status
 
-All core platform layers (Phases 0–8) are implemented and verified by **152 tests** against real Postgres with the mock model. See **[Phases 5–8: Guide & Reference](phases-5-8.md)** for full configuration and **[Product & Harness Roadmap](roadmap.md)** for remaining live-service verification milestones.
+Every core layer below is implemented and verified by **152 tests** against real Postgres with the mock model. See the **[Platform Guide & Reference](platform-guide.md)** for configuration and the **[Engineering Roadmap](roadmap.md)** for remaining live-service verification milestones.
 
-| Phase | Scope | Status |
+| Layer | Scope | Status |
 | --- | --- | --- |
-| **Phase 0–2 — Core Swarm & Scale** | Postgres `SKIP LOCKED` task board, `LISTEN/NOTIFY` dispatch, durable step replay, context handoffs, manager/worker/reviewer roles, nested budgets, git worktree merge queue, Bedrock/Vertex providers, 5,000-agent mock load test | **Implemented** |
-| **Phase 3–4 — Research OS & Controls** | Entity & supply-chain graph, bitemporal metrics, mechanical claim verification & citation gate, EDGAR XBRL, signals/triggers/schedules, theses with kill criteria, forecasts & calibration, portfolio risk & 13D/13G proposals, RBAC/wall crossings, hash-chained audit, K8s & Prometheus | **Implemented** ([Research & Decisions](research-and-decisions.md)) |
-| **Phase 5 — Document Intelligence** | Layout-preserving PDF/HTML/transcript ingestion with page/table-cell/speaker citations, hybrid FTS + `pgvector` RRF search, deterministic 10-Q/10-K redlines with materiality signals, Research Matrix fan-out & side-by-side Citation Reader | **Implemented** ([Phases 5–8 Guide](phases-5-8.md#phase-5-document-intelligence)) |
-| **Phase 6 — Live Data & Harness** | EDGAR (`8-K`/`10-Q`/`10-K`/`13D/G`/`Form 4`) & price/volume pollers, Python MCP adapter pack, Best-of-N ensembles + Judge, automated `red_team` role, Message Batches sweeps, point-in-time walk-forward backtests, failure taxonomy & A/B eval diff | **Implemented** ([Phases 5–8 Guide](phases-5-8.md#phase-6-live-data-test-time-compute--harness-engineering)) |
-| **Phase 7 — Deliverables & Risk** | Formula-verified `.xlsx` workbooks with provenance sheet, IC memo export (`.docx`/`.pptx`/HTML/MD/Typst), live What-If sizing, shrunk-covariance factor/VaR risk, Reg-T vs portfolio margin & PB reconciliation, Slack/SMTP/Linear/Jira/FIX delivery, GitHub/GitLab PR merge queue | **Implemented** ([Phases 5–8 Guide](phases-5-8.md#phase-7-deliverables-risk--engineering-loops)) |
-| **Phase 8 — Enterprise Security & Scale** | OIDC SSO (PKCE + JWKS + 15m JWTs), S3 Object Lock / GCS WORM archive + RFC 3161 timestamps, multi-pod Postgres RLS isolation, warm Docker sandbox pool + gVisor/Kata runtime option, OPA / Cedar / local-rules fail-closed policy hook | **Implemented** ([Phases 5–8 Guide](phases-5-8.md#phase-8-enterprise-security-identity--scale)) |
-| **Next — Live Benchmarks & Hardening** | Recorded live production Anthropic API benchmark, live verification of external cloud/SaaS integrations (Bedrock, Vertex, IdPs, S3/GCS, Slack, GitHub, Voyage), scanned-PDF OCR, native SAML, LibreOffice/Typst cross-check | **Open** ([Known Limits](phases-5-8.md#known-limits)) |
+| **Core Swarm & Durability** | Postgres `SKIP LOCKED` task board, `LISTEN/NOTIFY` dispatch, durable step replay, context handoffs, manager/worker/reviewer roles, nested budgets, git worktree merge queue, Bedrock/Vertex providers, 5,000-agent mock load test | **Implemented** |
+| **Research OS & Coverage** | Entity & supply-chain graph, bitemporal metrics, mechanical claim verification & citation gate, EDGAR XBRL, signals/triggers/schedules, theses with kill criteria, forecasts & calibration, portfolio risk & 13D/13G proposals, RBAC/wall crossings, hash-chained audit, K8s & Prometheus | **Implemented** ([Research & Decisions](research-and-decisions.md)) |
+| **Document Intelligence** | Layout-preserving PDF/HTML/transcript ingestion with page/table-cell/speaker citations, hybrid FTS + `pgvector` RRF search, deterministic 10-Q/10-K redlines with materiality signals, Research Matrix fan-out & side-by-side Citation Reader | **Implemented** ([Platform Guide](platform-guide.md#document-intelligence)) |
+| **Live Data & Testing Harness** | EDGAR (`8-K`/`10-Q`/`10-K`/`13D/G`/`Form 4`) & price/volume pollers, Python MCP adapter pack, Best-of-N ensembles + Judge, automated `red_team` role, Message Batches sweeps, point-in-time walk-forward backtests, failure taxonomy & A/B eval diff | **Implemented** ([Platform Guide](platform-guide.md#live-data-test-time-compute--harness-engineering)) |
+| **Deliverables, Risk & PRs** | Formula-verified `.xlsx` workbooks with provenance sheet, IC memo export (`.docx`/`.pptx`/HTML/MD/Typst), live What-If sizing, shrunk-covariance factor/VaR risk, Reg-T vs portfolio margin & PB reconciliation, Slack/SMTP/Linear/Jira/FIX delivery, GitHub/GitLab PR merge queue | **Implemented** ([Platform Guide](platform-guide.md#deliverables-risk--engineering-loops)) |
+| **Enterprise Security & Scale** | OIDC SSO (PKCE + JWKS + 15m JWTs), S3 Object Lock / GCS WORM archive + RFC 3161 timestamps, multi-pod Postgres RLS isolation, warm Docker sandbox pool + gVisor/Kata runtime option, OPA / Cedar / local-rules fail-closed policy hook | **Implemented** ([Platform Guide](platform-guide.md#enterprise-security-identity--scale)) |
+| **Live Benchmarks & Hardening** | Recorded live production Anthropic API benchmark, live verification of external cloud/SaaS integrations (Bedrock, Vertex, IdPs, S3/GCS, Slack, GitHub, Voyage), scanned-PDF OCR, native SAML, LibreOffice/Typst cross-check | **Open** ([Known Limits](platform-guide.md#known-limits)) |

@@ -105,7 +105,7 @@
 | `GET /api/books/{name}/risk` | — | Risk pack (JSON and rendered text) |
 | `GET`, `POST /api/scenarios` | `{"name", "description", "shocks": {"market", "themes": {...}, "vol"}}` | Stress scenarios (built-in AI-infrastructure set when none are stored) |
 
-#### Institutional controls & enterprise (Phase 8)
+#### Institutional controls & enterprise
 
 | Method & Path | Request Body / Query | Description |
 | --- | --- | --- |
@@ -117,7 +117,7 @@
 | `GET /api/audit/verify`, `GET /api/audit/exports` | — | Recompute the audit hash chain; list WORM S3/GCS/dir archive batches |
 | `GET`, `POST /api/pods`, `POST /api/pods/{name}/assign` | `{"name", "max_agents"}` / `{"project_id"}` | Create Postgres RLS pods and assign projects |
 
-#### Document intelligence, live harness & deliverables (Phases 5–7)
+#### Document intelligence, live harness & deliverables
 
 | Method & Path | Purpose |
 | --- | --- |
@@ -131,7 +131,7 @@
 | `POST /api/books/{name}/whatif`, `GET /api/books/{name}/factor-risk`, `GET /api/books/{name}/margin`, `POST/GET /api/books/{name}/recon` | Live What-If sizing, Ledoit-Wolf factor/VaR risk, Reg-T vs. portfolio margin, prime-broker reconciliation |
 | `GET/POST /api/projects/{id}/pr-settings`, `GET /api/projects/{id}/prs`, `POST /slack/interactions` | GitHub/GitLab PR merge-queue settings & status; signed Slack Approve/Reject callbacks |
 
-See [Phases 5–8: Guide & Reference](phases-5-8.md) for payload examples and full configuration variables. Write permissions by role are listed in [Operations](operations.md#operators-roles-and-clearances).
+See the [Platform Guide & Reference](platform-guide.md) for payload examples and full configuration variables. Write permissions by role are listed in [Operations](operations.md#operators-roles-and-clearances).
 
 ### Example API Calls
 
@@ -214,7 +214,7 @@ cadre risk [BOOK]
 cadre calibration [--project <id>]
 cadre edgar-backfill TICKER... [--concept us-gaap-name]...
 
-# Phases 5–8 subcommands (see docs/phases-5-8.md for full flags)
+# Document intelligence, live data, deliverables & enterprise subcommands (see docs/platform-guide.md for full flags)
 cadre docs ingest|search|reindex|redline|matrix-create|matrix-run|matrix-show ...
 cadre live poll|ensemble|red-team|sweep|batch-advance|backtest|backtest-report|taxonomy|compare ...
 cadre deliver workbook|memo|whatif|factor|margin|recon|pr-settings ...
@@ -265,7 +265,7 @@ cadre worm export|list ...
 | `CADRE_TEST_DOCKER` | *(unset)* | Set to `1` to run live Docker sandbox isolation tests |
 | `RUST_LOG` | `cadre=info,cadre_agent=info,warn` | Tracing log filter |
 
-> **Phases 5–8 variables:** Embedders (`CADRE_EMBEDDER`, `VOYAGE_API_KEY`), pollers (`CADRE_POLL_SECS`, `CADRE_EDGAR_AUTOFETCH`, `CADRE_PRICE_FEED_URL`, `CADRE_PB_DROP_DIR`), red team (`CADRE_RED_TEAM`, `CADRE_RED_TEAM_MIN_CONFIDENCE`), Slack/GitHub/Typst (`CADRE_SLACK_SIGNING_SECRET`, `CADRE_SLACK_USERS`, `GITHUB_TOKEN`, `CADRE_TYPST_BIN`), OIDC SSO (`CADRE_OIDC_*`, `CADRE_JWT_SECRET`), WORM (`CADRE_WORM`, `CADRE_WORM_BUCKET`, `CADRE_TSA_URL`), pods (`CADRE_POD`, `CADRE_DB_ROLE`), sandbox pool/runtime (`CADRE_SANDBOX=docker-pool`, `CADRE_SANDBOX_RUNTIME=runsc|kata-fc`), and policy engine (`CADRE_POLICY=opa|cedar|rules`, `CADRE_POLICY_FAIL=closed`) are documented in [Phases 5–8: Guide & Reference](phases-5-8.md).
+> **Additional platform variables:** Embedders (`CADRE_EMBEDDER`, `VOYAGE_API_KEY`), pollers (`CADRE_POLL_SECS`, `CADRE_EDGAR_AUTOFETCH`, `CADRE_PRICE_FEED_URL`, `CADRE_PB_DROP_DIR`), red team (`CADRE_RED_TEAM`, `CADRE_RED_TEAM_MIN_CONFIDENCE`), Slack/GitHub/Typst (`CADRE_SLACK_SIGNING_SECRET`, `CADRE_SLACK_USERS`, `GITHUB_TOKEN`, `CADRE_TYPST_BIN`), OIDC SSO (`CADRE_OIDC_*`, `CADRE_JWT_SECRET`), WORM (`CADRE_WORM`, `CADRE_WORM_BUCKET`, `CADRE_TSA_URL`), pods (`CADRE_POD`, `CADRE_DB_ROLE`), sandbox pool/runtime (`CADRE_SANDBOX=docker-pool`, `CADRE_SANDBOX_RUNTIME=runsc|kata-fc`), and policy engine (`CADRE_POLICY=opa|cedar|rules`, `CADRE_POLICY_FAIL=closed`) are documented in the [Platform Guide & Reference](platform-guide.md).
 
 ### Built-in Runtime Timings
 

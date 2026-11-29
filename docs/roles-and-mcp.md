@@ -136,7 +136,7 @@ Every tool invocation passes through `ToolGateway` for role allowlisting, restri
 | | `risk_report` | The book's risk pack (exposures, margin-call drawdown, stress scenarios, liquidity) |
 | | `propose_position` | Computes risk impact and 13D/13G compliance flags, then files an approval; only a person's approval queues the order |
 
-Analysis and document submissions are refused unless every claim is verified and every figure in the summary is backed by one (see [Research & Decisions](research-and-decisions.md) and [Phases 5–8 Guide](phases-5-8.md)).
+Analysis and document submissions are refused unless every claim is verified and every figure in the summary is backed by one (see [Research & Decisions](research-and-decisions.md) and the [Platform Guide](platform-guide.md)).
 
 ### Turnkey Python MCP Adapter Pack (`examples/mcp/`)
 

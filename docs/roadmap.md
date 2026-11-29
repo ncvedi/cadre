@@ -6,7 +6,7 @@ This roadmap tracks what `cadre` ships today (Phases 0–4) and the next four ho
 
 ## Implementation status (29 November 2026)
 
-Phases 5–8 are implemented and covered by tests against real Postgres with the mock model (152 tests, up from 82). How each feature works and how to configure it is in **[Phases 5–8: Guide & Reference](phases-5-8.md)**.
+Phases 5–8 are implemented and covered by tests against real Postgres with the mock model (152 tests, up from 82). How each feature works and how to configure it is in the **[Platform Guide & Reference](platform-guide.md)**.
 
 | Phase | Shipped | Not done / not yet verified live |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ In multi-agent systems, the **harness** is everything wrapped around the raw LLM
 
 ## Next Milestones (Live Verification & Remaining Gaps)
 
-Phases 5–8 are implemented and passing 152 Postgres-backed tests with the mock model. Remaining milestones focus on live external validation and the final gaps listed in [Known Limits](phases-5-8.md#known-limits):
+Phases 5–8 are implemented and passing 152 Postgres-backed tests with the mock model. Remaining milestones focus on live external validation and the final gaps listed in [Known Limits](platform-guide.md#known-limits):
 
 1. **Live Anthropic API Benchmark Run** — Execute 3–5 real SEC 10-Ks end-to-end through EDGAR → layout ingestion → verified claims → Research Matrix → thesis check and record real cost, cache hit rate, and rejection-loop telemetry.
 2. **Live Cloud & SaaS Integration Runs** — Verify Bedrock, Vertex, Voyage embeddings, Anthropic Message Batches, Okta/Entra/Google OIDC, AWS S3 Object Lock / GCS retention, a public RFC 3161 TSA, Slack interactive cards, and GitHub/GitLab PR flows against live accounts.

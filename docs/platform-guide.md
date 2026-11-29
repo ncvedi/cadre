@@ -1,12 +1,12 @@
-# Phases 5–8: Guide & Reference
+# Platform Guide & Reference
 
-[← Docs Index](README.md) · [Roadmap & status](roadmap.md) · [API, CLI & Config](api-and-cli.md)
+[← Docs Index](README.md) · [Architecture](architecture.md) · [API, CLI & Config](api-and-cli.md)
 
-This page covers what Phases 5–8 added: how each capability works, how to turn it on, and its CLI, API and environment variables. Every item below is covered by tests against a real Postgres with the mock model (152 tests in total). External services (Anthropic, Voyage, identity providers, S3/GCS, GitHub, Slack, Linear, Jira, a TSA) are exercised against local mock servers and published test vectors. None has been run against the live service yet; see [Known limits](#known-limits).
+This guide covers Cadre's document intelligence, live data & testing harness, institutional deliverables & risk analytics, and enterprise security controls: how each capability works, how to turn it on, and its CLI, API and environment variables. Every item below is covered by tests against a real Postgres with the mock model (152 tests in total). External services (Anthropic, Voyage, identity providers, S3/GCS, GitHub, Slack, Linear, Jira, a TSA) are exercised against local mock servers and published test vectors. None has been run against the live service yet; see [Known limits](#known-limits).
 
 ---
 
-## Phase 5: Document intelligence
+## Document intelligence
 
 ### Layout-preserving ingestion
 
@@ -49,7 +49,7 @@ A matrix has rows (entities or sources) and columns (questions with a metric). *
 
 ---
 
-## Phase 6: Live data, test-time compute & harness engineering
+## Live data, test-time compute & harness engineering
 
 ### Pollers
 
@@ -94,7 +94,7 @@ The baseline runner (`naive`, `trend`, `seasonal`) steps quarter by quarter. At 
 
 ---
 
-## Phase 7: Deliverables, risk & engineering loops
+## Deliverables, risk & engineering loops
 
 ### Formula-verified Excel
 
@@ -126,7 +126,7 @@ With `cadre deliver pr-settings P --provider github --repo owner/app --remote or
 
 ---
 
-## Phase 8: Enterprise security, identity & scale
+## Enterprise security, identity & scale
 
 ### OIDC SSO and short-lived tokens
 

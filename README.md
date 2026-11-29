@@ -35,7 +35,7 @@
   - **Multi-pod Postgres Row-Level Security (RLS)**, entity-expanded restricted screening, MNPI ingestion flags, quarantined-reader taint, and fail-closed **OPA / Cedar / local-rules** policy hooks.
   - Hash-chained audit log exported write-once (SEC Rule 204-2) to **S3 Object Lock / GCS** with optional **RFC 3161 timestamps**, plus a **warm Docker sandbox pool** with **gVisor / Kata** runtime support, Bedrock/Vertex residency, Kubernetes manifests, and Prometheus metrics.
 
-See [Phases 5–8: Guide & Reference](docs/phases-5-8.md), [Research, Coverage & Decisions](docs/research-and-decisions.md), and [Operations](docs/operations.md). Seed a demo desk with `./examples/research-showcase.sh` against a running server.
+See the [Platform Guide & Reference](docs/platform-guide.md), [Research, Coverage & Decisions](docs/research-and-decisions.md), and [Operations](docs/operations.md). Seed a demo desk with `./examples/research-showcase.sh` against a running server.
 
 <p align="center">
   <img src="docs/screenshots/overview.png" alt="cadre Control Room — Command Deck Overview" width="100%">
@@ -79,14 +79,14 @@ Browse the **[Cadre Website](https://ncvedi.github.io/cadre/)** and hosted docum
 | Guide | Topics |
 | --- | --- |
 | [**Getting Started**](docs/getting-started.md) | Docker/Postgres setup, demos, Control Room walkthrough, live Claude API, evals, load testing, troubleshooting |
-| [**Architecture & Roadmap**](docs/architecture.md) | Design principles, system topology, crate layout, durable execution, and multi-phase roadmap |
-| [**Security & Compliance**](docs/security-and-compliance.md) | Threat model, MNPI labels, taint lockouts, restricted-entity screening, SSRF/symlink defenses, sandboxes, audit trail |
-| [**Roles, Tools & MCP**](docs/roles-and-mcp.md) | Custom `CADRE_ROLES` JSON schema, built-in tool catalog, stdio MCP server config (`CADRE_MCP_CONFIG`) |
+| [**Architecture**](docs/architecture.md) | Design principles, system topology, crate layout, durable execution, and platform status |
+| [**Platform Guide & Reference**](docs/platform-guide.md) | Document intelligence, Research Matrix, hybrid search, redlines, live pollers, ensembles, red team, backtests, `.xlsx`/IC memos, factor risk, SSO, RLS pods, OPA/Cedar, WORM, and known limits |
 | [**Research, Coverage & Decisions**](docs/research-and-decisions.md) | Entities, sources, verified claims, bitemporal metrics, EDGAR, triggers, theses, forecasts, risk, proposals |
-| [**Operations**](docs/operations.md) | Compose/Kubernetes, Bedrock/Vertex, operators and roles, wall crossings, audit chain, metrics, backups |
-| [**Product & Harness Roadmap**](docs/roadmap.md) | Phases 5–8: Research Matrix, PDF/`pgvector`, live pollers, Best-of-N, Batch API, `.xlsx` models, factor risk, SSO/WORM |
-| [**Phases 5–8: Guide & Reference**](docs/phases-5-8.md) | How each Phase 5–8 capability works, how to configure it, its CLI and API, and its known limits |
+| [**Security & Compliance**](docs/security-and-compliance.md) | Threat model, MNPI labels, taint lockouts, restricted-entity screening, SSRF/symlink defenses, sandboxes, OIDC SSO, RLS pods, OPA/Cedar, WORM audit |
+| [**Roles, Tools & MCP**](docs/roles-and-mcp.md) | Custom `CADRE_ROLES` JSON schema, built-in tool catalog, turnkey Python MCP pack (`examples/mcp/`) |
+| [**Operations**](docs/operations.md) | Compose/Kubernetes, Bedrock/Vertex, SSO/operators, wall crossings, pods, audit chain, metrics, backups |
 | [**Control Room API, CLI & Config**](docs/api-and-cli.md) | Full HTTP API reference with examples, CLI reference, authentication, and all `CADRE_*` env vars |
+| [**Engineering Roadmap**](docs/roadmap.md) | Implementation status, harness engineering methodology, and remaining live-verification milestones |
 
 ## Contents
 
@@ -169,7 +169,7 @@ The examples below write `cadre` for `./target/release/cadre`.
 - **Durable execution & clean context handoffs.** Every model response and tool result is checkpointed to Postgres before the next step runs. On process restart, sessions replay from stored steps without re-executing side effects. When context fills, an agent writes a structured handoff summary and continues in a fresh session from the handoff, task record, versioned project spec, and relevant memory — never from a bloated transcript.
 - **No free-form worker chat.** Workers coordinate through task dependencies and deliverables on the board. Channels (`#managers`, `#project`) exist for managers and human operators, and workers request clarification via structured `ask` calls.
 
-See [docs/architecture.md](docs/architecture.md) for the full system design and multi-phase roadmap.
+See [docs/architecture.md](docs/architecture.md) for the full system design.
 
 ### Task lifecycle
 
@@ -381,7 +381,7 @@ The 5,000-agent run is bounded by the default 256 in-flight model-call semaphore
 ## Status & roadmap
 
 **Built and verified (mock model, real Postgres, 152 tests):**
-- Phases 5–8 ([guide](docs/phases-5-8.md)): layout-preserving PDF/HTML ingestion with cell-level citations, hybrid pgvector + full-text search, filing redlines, the research matrix and side-by-side citation reader; EDGAR and price pollers, transcripts, an MCP adapter pack, Best-of-N ensembles with a judge, the red-team role, Message Batches sweeps, walk-forward backtests and point-in-time fencing, the failure taxonomy and A/B eval comparison; formula-verified `.xlsx` models, IC memo export, what-if sizing, factor and covariance risk, Reg-T and portfolio margin, PB reconciliation, Slack/SMTP/Linear/Jira/FIX delivery and GitHub/GitLab PRs; OIDC SSO with short-lived JWTs, S3 Object Lock / GCS WORM export with RFC 3161 timestamps, pods isolated by Postgres row-level security, a warm sandbox pool with gVisor/Kata, and an OPA/Cedar/rules policy hook
+- Document intelligence, live data, deliverables & enterprise controls ([Platform Guide](docs/platform-guide.md)): layout-preserving PDF/HTML/transcript ingestion with cell- and speaker-level citations, hybrid `pgvector` + full-text search, filing redlines, the Research Matrix and side-by-side Citation Reader; EDGAR and price pollers, a turnkey Python MCP adapter pack, Best-of-N ensembles with a Judge, the `red_team` role, Message Batches sweeps, walk-forward backtests and point-in-time fencing, session failure taxonomy and A/B eval comparison; formula-verified `.xlsx` models, IC memo export, live What-If sizing, factor and covariance risk, Reg-T and portfolio margin, PB reconciliation, Slack/SMTP/Linear/Jira/FIX delivery and GitHub/GitLab PRs; OIDC SSO with short-lived JWTs, S3 Object Lock / GCS WORM export with RFC 3161 timestamps, multi-pod Postgres row-level security, a warm sandbox pool with gVisor/Kata, and a fail-closed OPA/Cedar/rules policy hook
 - Research substrate: entities and graph, sources, mechanically verified claims, citation-gated submissions, bitemporal metric store, EDGAR XBRL point-in-time loading, quarantined-reader taint
 - Coverage: signals, triggers and schedules, LISTEN/NOTIFY dispatch, theses with kill criteria, the change digest, webhook delivery, fan-out
 - Decisions: forecast ledger and calibration, model routing (upfront for high-stakes work, plus person-set routes), portfolio risk engine, approval-gated position proposals with 13D/13G checks
@@ -395,7 +395,7 @@ The 5,000-agent run is bounded by the default 256 in-flight model-call semaphore
 **Planned (see [docs/architecture.md](docs/architecture.md)):**
 - Live end-to-end verification and benchmark run against the production Anthropic API (request serialization and gateway logic are unit-tested; no live paid API run has been recorded in this repo yet)
 - Live runs against the Bedrock and Vertex endpoints (request construction is unit-tested only)
-- Live runs of the Phase 5–8 integrations (identity providers, S3/GCS, Slack, GitHub, Voyage, Message Batches, a public TSA), which are tested against local mocks and published test vectors only; see [known limits](docs/phases-5-8.md#known-limits)
+- Live runs of external integrations (identity providers, S3/GCS, Slack, GitHub, Voyage, Message Batches, a public TSA), which are tested against local mocks and published test vectors only; see [known limits](docs/platform-guide.md#known-limits)
 - SAML (via an OIDC bridge today), OCR for scanned PDFs, and a librarian role
 - See [docs/roadmap-superpowered.md](docs/roadmap-superpowered.md) for the full plan and its status
 

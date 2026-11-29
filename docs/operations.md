@@ -92,7 +92,7 @@ cadre wall end <crossing-id>
   - `cadre audit verify` (or `GET /api/audit/verify`) recomputes the whole chain and reports the first missing or edited event.
   - That catches the one attack the triggers cannot stop: a superuser disabling them.
 - **Cloud WORM export & RFC 3161 timestamps (SEC Rule 204-2).** Configure `CADRE_WORM=s3|gcs|dir` (`CADRE_WORM_BUCKET`, `CADRE_WORM_RETENTION_DAYS=2192`, optional `CADRE_TSA_URL`) to export sealed JSONL batches directly to **AWS S3 Object Lock (Compliance Mode)**, **GCS retention lock**, or a read-only directory with third-party `.tsr` timestamp tokens (`cadre worm export|list`, `GET /api/audit/exports`). Local per-day copies via `CADRE_AUDIT_SINK_DIR` also remain supported.
-- **Exports.** The Audit view exports CSV and JSONL. `cadre events` prints the log. See [Phases 5–8: Guide & Reference](phases-5-8.md#phase-8-enterprise-security-identity--scale) for all enterprise flags.
+- **Exports.** The Audit view exports CSV and JSONL. `cadre events` prints the log. See the [Platform Guide & Reference](platform-guide.md#enterprise-security-identity--scale) for all enterprise flags.
 
 ## Monitoring
 

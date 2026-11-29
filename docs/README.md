@@ -13,14 +13,14 @@
 | Guide | Audience | What you'll find |
 | --- | --- | --- |
 | [**Getting Started**](getting-started.md) | Everyone | Docker/Postgres setup, building from source, mock & code demos, Control Room walkthrough, live Claude API runs, eval suites, and troubleshooting |
-| [**Architecture & Roadmap**](architecture.md) | Engineers & Architects | System topology, Postgres task board & `SKIP LOCKED` claims, durable step replay, context handoffs, crate map, and phased roadmap |
-| [**Security & Compliance**](security-and-compliance.md) | Compliance, Risk & SecOps | Threat model, monotonic MNPI labels, brief & runtime taint lockouts, restricted-entity screening, SSRF & symlink defenses, Docker sandboxing, fail-closed approvals, and append-only audit logs |
-| [**Roles, Tools & MCP**](roles-and-mcp.md) | Platform Engineers | Built-in role design, custom `CADRE_ROLES` JSON schema, built-in tool catalog, and integrating internal data sources via stdio MCP servers (`CADRE_MCP_CONFIG`) |
+| [**Architecture**](architecture.md) | Engineers & Architects | System topology, Postgres task board & `SKIP LOCKED` claims, durable step replay, context handoffs, and crate map |
+| [**Platform Guide & Reference**](platform-guide.md) | Everyone | Document intelligence (layout ingestion, hybrid search, redlines, research matrix, citation reader), live pollers, ensembles and red team, batches, backtests, verified workbooks and memos, what-if and factor risk, margin and recon, delivery adapters and PRs, SSO, WORM export, pods, sandbox pool, policy engine, and known limits |
 | [**Research, Coverage & Decisions**](research-and-decisions.md) | Research & Investment Teams | Entities and the supply-chain graph, sources, mechanically verified claims, the bitemporal metric store, EDGAR XBRL, triggers, theses with kill criteria, forecasts and calibration, the portfolio risk engine, and position proposals |
-| [**Operations**](operations.md) | Platform & Compliance | Compose and Kubernetes deployment, Bedrock/Vertex providers, operators and roles, wall crossings, the hash-chained audit log and WORM sink, metrics, backup and recovery |
-| [**Product & Harness Roadmap**](roadmap.md) | Contributors & CTOs | Competitor-benchmarked Phases 5–8 (Research Matrix, PDF/pgvector, live EDGAR pollers, Best-of-N & red-team debate, Batch API, `.xlsx` verification, factor risk, SSO/S3 WORM) and Harness Engineering |
-| [**Phases 5–8: Guide & Reference**](phases-5-8.md) | Everyone | Document intelligence (layout ingestion, hybrid search, redlines, research matrix, citation reader), live pollers, ensembles and red team, batches, backtests, verified workbooks and memos, what-if and factor risk, margin and recon, delivery adapters and PRs, SSO, WORM export, pods, sandbox pool, policy engine, and known limits |
-| [**Control Room API, CLI & Config**](api-and-cli.md) | Operators & Integrators | Full HTTP JSON API reference with curl examples, CLI command & flag reference, authentication (`CADRE_API_TOKEN`), and environment variable reference |
+| [**Security & Compliance**](security-and-compliance.md) | Compliance, Risk & SecOps | Threat model, monotonic MNPI labels, brief & runtime taint lockouts, restricted-entity screening, SSRF & symlink defenses, Docker/gVisor sandboxing, OIDC SSO, Postgres RLS pods, OPA/Cedar policy hooks, and WORM audit logs |
+| [**Roles, Tools & MCP**](roles-and-mcp.md) | Platform Engineers | Built-in role design (`manager`, `worker`, `reviewer`, `judge`, `red_team`), custom `CADRE_ROLES` JSON schema, built-in tool catalog, and integrating internal data sources via stdio MCP servers (`CADRE_MCP_CONFIG`) |
+| [**Operations**](operations.md) | Platform & Compliance | Compose and Kubernetes deployment, Bedrock/Vertex providers, OIDC SSO, operators and roles, wall crossings, pods, the hash-chained audit log and S3/GCS WORM archive, metrics, backup and recovery |
+| [**Control Room API, CLI & Config**](api-and-cli.md) | Operators & Integrators | Full HTTP JSON API reference with curl examples, CLI command & flag reference, authentication, and environment variable reference |
+| [**Engineering Roadmap**](roadmap.md) | Contributors & CTOs | Implementation status, harness engineering methodology, and remaining live-service verification milestones |
 
 ---
 

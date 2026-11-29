@@ -122,14 +122,14 @@ Agents read claims recorded by tainted sessions **without becoming tainted**. Th
 
 ---
 
-## Enterprise Identity, Multi-Pod Isolation & External Policy (Phase 8)
+## Enterprise Identity, Multi-Pod Isolation & External Policy
 
 - **OIDC SSO (`GET /auth/oidc/login`):** Authorization code + PKCE (S256), state, and nonce against any OIDC provider (Okta, Entra ID, Google Workspace, Auth0, Keycloak). Verifies JWKS signatures, issuer, audience, expiry, and nonce; maps IdP groups to the highest matching role/clearance via `CADRE_OIDC_GROUP_MAP` (refusing users in no mapped group); issues 15-minute HS256 JWTs (`CADRE_JWT_TTL_SECS`) paired with an 8-hour HttpOnly refresh cookie (`POST /auth/refresh`).
 - **Multi-Pod Isolation (Postgres RLS):** `cadre pod create` / `cadre pod assign` paired with `CADRE_POD=<pod>` enforces tenant boundaries inside Postgres across projects and all project-scoped tables. Connect as a non-superuser (`CADRE_DB_ROLE`) so RLS policies cannot be bypassed.
 - **External Policy Engine (`CADRE_POLICY=opa|cedar|rules`):** Evaluates tool name, arguments, role, label, taint, task, and project after built-in checks, logs the policy version, and defaults to fail-closed (`CADRE_POLICY_FAIL=closed`) if unreachable.
 - **Cloud WORM Archive (SEC Rule 204-2):** `cadre worm export` streams sealed hash-chained JSONL batches to **AWS S3 Object Lock (Compliance Mode)**, **GCS retention lock**, or a read-only directory, with optional **RFC 3161 TSA** timestamps (`.tsr`).
 
-See [Phases 5–8: Guide & Reference](phases-5-8.md#phase-8-enterprise-security-identity--scale) for full configuration variables.
+See the [Platform Guide & Reference](platform-guide.md#enterprise-security-identity--scale) for full configuration variables.
 
 ---
 

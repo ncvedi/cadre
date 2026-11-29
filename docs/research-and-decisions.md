@@ -27,7 +27,7 @@ This guide covers the parts of Cadre built for a thesis-driven investment team: 
 - **Layout-preserving PDF, HTML & transcript ingestion:** Preserves page numbers, bounding boxes, table cell coordinates (`table`, `row`, `column`), footnotes, and speaker turns (role + prepared remarks vs. Q&A).
 - **Hybrid retrieval (`pgvector` + FTS):** Fuses Postgres full-text ranking with embedding similarity via Reciprocal Rank Fusion (`cadre-hash-v2` offline canonical finance embedder or neural Voyage via `CADRE_EMBEDDER=voyage`), using `pgvector` HNSW indexes when installed or exact cosine fallback.
 - **Filing redlines:** Aligns consecutive 10-Q/10-K filings item-by-item, ignores routine year roll-forwards, scores materiality (new risk factors, material weakness, export controls, concentration shifts), and emits `filing_redline` signals automatically.
-- **Research matrix (`#/matrix`) & side-by-side citation reader:** Fans out one worker task per `(row, column)` cell; every filled cell stores a mechanically verified `claim_id` clicking straight to the highlighted source passage. See [Phases 5–8 Guide](phases-5-8.md#phase-5-document-intelligence).
+- **Research matrix (`#/matrix`) & side-by-side citation reader:** Fans out one worker task per `(row, column)` cell; every filled cell stores a mechanically verified `claim_id` clicking straight to the highlighted source passage. See [Platform Guide — Document intelligence](platform-guide.md#document-intelligence).
 
 ### Citation gating
 
@@ -114,7 +114,7 @@ A Postgres `NOTIFY` on board changes wakes the orchestrator at once; the polling
 - **Best-of-N ensembles + Judge:** Spawn N independent workers (optionally on different models/variants) and route them to a `judge` role with a mechanical `ensemble_report` listing every numeric agreement and disagreement.
 - **Automated Red Team (`red_team` role):** Opens automatically on confident theses (`CADRE_RED_TEAM_MIN_CONFIDENCE`), pending trade proposals, and high-stakes analyses; scored strictly on verified contradicting claims and distinct sources.
 - **Message Batches sweeps:** Run half-price extraction over large filing sets via Anthropic Message Batches; every returned number passes mechanical quote verification before touching the metric store.
-- **Walk-forward backtests & harness diagnostics:** Step quarter-by-quarter over point-in-time bitemporal history (with live tools refused for agent-mode backtests), score against first-published prints (MAPE, coverage, Brier, Sharpe), tag session failure modes (`cadre live taxonomy`), and A/B diff eval reports (`cadre live compare`). See [Phases 5–8 Guide](phases-5-8.md#phase-6-live-data-test-time-compute--harness-engineering).
+- **Walk-forward backtests & harness diagnostics:** Step quarter-by-quarter over point-in-time bitemporal history (with live tools refused for agent-mode backtests), score against first-published prints (MAPE, coverage, Brier, Sharpe), tag session failure modes (`cadre live taxonomy`), and A/B diff eval reports (`cadre live compare`). See [Platform Guide — Live data & harness](platform-guide.md#live-data-test-time-compute--harness-engineering).
 
 ---
 
@@ -194,4 +194,4 @@ On the **Risk** view (`#/risk`) and via `cadre deliver`:
 ## 6. Institutional deliverables
 
 - **Formula-verified Excel (`.xlsx`):** `build_workbook` rejects hardcoded outputs and requires every input to bind to a verified `claim_id` or declared assumption, recalculates all formulas in Rust with cycle/error checks, and embeds a **Provenance** sheet.
-- **IC memos & tear sheets:** One-click export of any thesis (with kill criteria, verified evidence, clickable Control Room citation deep-links, red-team findings, forecasts, and book risk) to **HTML**, **Markdown**, **`.docx`**, **`.pptx`**, or **Typst**. See [Phases 5–8 Guide](phases-5-8.md#phase-7-deliverables-risk--engineering-loops).
+- **IC memos & tear sheets:** One-click export of any thesis (with kill criteria, verified evidence, clickable Control Room citation deep-links, red-team findings, forecasts, and book risk) to **HTML**, **Markdown**, **`.docx`**, **`.pptx`**, or **Typst**. See [Platform Guide — Deliverables & risk](platform-guide.md#deliverables-risk--engineering-loops).
