@@ -6,13 +6,17 @@ const SHOTS = {
     route: '127.0.0.1:7878/#/overview',
     caption: '<strong>Plate 01 — Command Deck:</strong> Live spend vs. budget cap, reviewer spot-check precision, prompt-cache hit rate, and emergency kill switch.',
   },
+  research: {
+    route: '127.0.0.1:7878/#/research',
+    caption: '<strong>Plate 02 — Research &amp; Claims:</strong> Investment theses with live metric kill criteria, mechanically verified claims, and forecast calibration.',
+  },
+  risk: {
+    route: '127.0.0.1:7878/#/risk',
+    caption: '<strong>Plate 03 — Portfolio Risk:</strong> Gross/net leverage, correlated fall to margin call, limit breaches, AI-infrastructure stress scenarios, and ADV liquidity.',
+  },
   board: {
     route: '127.0.0.1:7878/#/board',
-    caption: '<strong>Plate 02 — Hierarchy Board:</strong> Goal → Workstream → Subtask decomposition with classification labels and atomic nested spend rollups.',
-  },
-  compliance: {
-    route: '127.0.0.1:7878/#/compliance',
-    caption: '<strong>Plate 03 — Information Barriers:</strong> Restricted-entity screening list, approved external outbox ledger, and monotonic clearance/taint posture.',
+    caption: '<strong>Plate 04 — Hierarchy Board:</strong> Goal → Workstream → Subtask decomposition with classification labels and atomic nested spend rollups.',
   },
 };
 

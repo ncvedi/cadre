@@ -37,14 +37,18 @@ See [Research, Coverage & Decisions](docs/research-and-decisions.md) and [Operat
 </p>
 
 <details>
-<summary><strong>More Control Room views (Hierarchy Tree Board &amp; Compliance / Information Barriers)</strong></summary>
+<summary><strong>More Control Room views (Research &amp; Claims, Portfolio Risk &amp; Hierarchy Tree Board)</strong></summary>
 
 <p align="center">
-  <img src="docs/screenshots/board-tree.png" alt="cadre Control Room — Task Hierarchy Tree Table" width="100%">
+  <img src="docs/screenshots/research.png" alt="cadre Control Room — Theses, Kill Criteria & Verified Claims" width="100%">
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/compliance.png" alt="cadre Control Room — Compliance & Information Barriers" width="100%">
+  <img src="docs/screenshots/risk.png" alt="cadre Control Room — Portfolio Risk, Margin Drawdown & Stress Scenarios" width="100%">
+</p>
+
+<p align="center">
+  <img src="docs/screenshots/board-tree.png" alt="cadre Control Room — Task Hierarchy Tree Table" width="100%">
 </p>
 
 </details>

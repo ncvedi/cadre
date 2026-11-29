@@ -83,21 +83,23 @@
         <div class="plate-bar">
           <div class="plate-tabs" role="tablist" aria-label="Control Room plates">
             <button class="ptab active" role="tab" aria-selected="true" data-shot="overview"><span class="pn">01</span> Command Deck</button>
-            <button class="ptab" role="tab" aria-selected="false" data-shot="board"><span class="pn">02</span> Hierarchy Board</button>
-            <button class="ptab" role="tab" aria-selected="false" data-shot="compliance"><span class="pn">03</span> Information Barriers</button>
+            <button class="ptab" role="tab" aria-selected="false" data-shot="research"><span class="pn">02</span> Research &amp; Claims</button>
+            <button class="ptab" role="tab" aria-selected="false" data-shot="risk"><span class="pn">03</span> Portfolio Risk</button>
+            <button class="ptab" role="tab" aria-selected="false" data-shot="board"><span class="pn">04</span> Hierarchy Board</button>
           </div>
           <span class="plate-route" id="shotRoute">127.0.0.1:7878/#/overview</span>
         </div>
 
         <div class="plate-frame">
           <img class="active" data-shot-img="overview" src="./screenshots/overview.png" alt="Cadre Control Room Command Deck showing real-time spend vs budget cap, accepted tasks, cache hit rate, throughput charts, and pipeline">
+          <img data-shot-img="research" src="./screenshots/research.png" alt="Cadre Research view showing investment theses with live kill criteria and mechanically verified claims">
+          <img data-shot-img="risk" src="./screenshots/risk.png" alt="Cadre Portfolio Risk view showing gross and net leverage, margin-call drawdown, breaches, stress scenarios, and liquidity">
           <img data-shot-img="board" src="./screenshots/board-tree.png" alt="Cadre Task Board Hierarchy Tree Table showing Goal to Subtask decomposition, classification labels, and nested spend">
-          <img data-shot-img="compliance" src="./screenshots/compliance.png" alt="Cadre Information Barriers view showing restricted-entity screening, approved outbox, and session clearance matrix">
         </div>
 
         <div class="plate-cap">
           <span id="shotCaption"><strong>Plate 01 — Command Deck:</strong> Live spend vs. budget cap, reviewer spot-check precision, prompt-cache hit rate, and emergency kill switch.</span>
-          <span class="mono" style="font-size:11.5px">Embedded zero-build UI · Dark &amp; Daylight themes</span>
+          <span class="mono" style="font-size:11.5px">Embedded zero-build UI · Archival Paper &amp; Obsidian themes</span>
         </div>
       </div>
     </div>

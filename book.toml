@@ -10,7 +10,7 @@ build-dir = "book"
 create-missing = false
 
 [output.html]
-default-theme = "ayu"
+default-theme = "light"
 preferred-dark-theme = "ayu"
 git-repository-url = "https://github.com/ncvedi/cadre"
 git-repository-icon = "fa-github"

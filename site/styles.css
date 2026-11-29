@@ -305,17 +305,18 @@ code, pre, .mono { font-family: var(--mono); }
   color: var(--muted);
 }
 .plate-frame {
-  background: var(--plate);
-  border: 1px solid var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--rule-strong);
   border-radius: 4px;
-  padding: 10px;
-  box-shadow: 0 28px 60px -30px rgba(18, 19, 17, 0.32);
+  padding: 8px;
+  box-shadow: 0 24px 54px -32px rgba(18, 19, 17, 0.24);
 }
 .plate-frame img {
   display: none;
   width: 100%;
   height: auto;
   border-radius: 2px;
+  border: 1px solid var(--rule);
   vertical-align: middle;
 }
 .plate-frame img.active { display: block; }

@@ -1,28 +1,45 @@
-/* Institutional obsidian-slate + brass polish for cadre docs */
+/* Swiss archival ledger styling for cadre mdBook docs */
 :root {
   --content-max-width: 860px;
 }
 
-.ayu {
-  --bg: #07090d;
-  --sidebar-bg: #0c0f16;
-  --sidebar-active: #d4a853;
-  --links: #6ea8ff;
-  --inline-code-color: #e6c67c;
-  --table-header-bg: #121722;
-  --table-alternate-bg: #0d1119;
-  --quote-bg: #0f141e;
-  --quote-border: #d4a853;
+.light {
+  --bg: #f5f2eb;
+  --fg: #121311;
+  --sidebar-bg: #ece7dc;
+  --sidebar-fg: #3e3c37;
+  --sidebar-non-existant: #8d887e;
+  --sidebar-active: #12382b;
+  --sidebar-spacer: #d6d0c4;
+  --links: #12382b;
+  --inline-code-color: #995d22;
+  --theme-popup-bg: #fbf9f4;
+  --theme-popup-border: #d6d0c4;
+  --quote-bg: #ece7dc;
+  --quote-border: #12382b;
+  --table-border-color: #d6d0c4;
+  --table-header-bg: #ece7dc;
+  --table-alternate-bg: #fbf9f4;
+  --searchbar-border-color: #b9b1a2;
+  --searchbar-bg: #fbf9f4;
 }
 
-.coal, .navy {
-  --sidebar-active: #d4a853;
+.ayu {
+  --bg: #111312;
+  --fg: #f4f1e8;
+  --sidebar-bg: #151817;
+  --sidebar-active: #5ad49a;
+  --links: #5ad49a;
+  --inline-code-color: #d5b47a;
+  --table-header-bg: #181b1a;
+  --table-alternate-bg: #151817;
+  --quote-bg: #181b1a;
+  --quote-border: #2ca66f;
 }
 
 .content main img {
-  border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  border-radius: 4px;
+  border: 1px solid rgba(18, 19, 17, 0.16);
   margin: 1rem 0;
 }
 
