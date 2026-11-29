@@ -392,12 +392,11 @@ The 5,000-agent run is bounded by the default 256 in-flight model-call semaphore
 - Security & compliance controls: monotonic labels, brief/runtime taint lockouts, restricted-entity screening, hardened `fetch_url` SSRF + redirect filtering, ancestor-canonicalized workspace isolation, nested budgets, human approval gates, spot-check calibration, and append-only audit log
 - Institutional Control Room web UI, full JSON API, CLI, eval runner, and 5,000-agent mock load test
 
-**Planned (see [docs/architecture.md](docs/architecture.md)):**
-- Live end-to-end verification and benchmark run against the production Anthropic API (request serialization and gateway logic are unit-tested; no live paid API run has been recorded in this repo yet)
-- Live runs against the Bedrock and Vertex endpoints (request construction is unit-tested only)
-- Live runs of external integrations (identity providers, S3/GCS, Slack, GitHub, Voyage, Message Batches, a public TSA), which are tested against local mocks and published test vectors only; see [known limits](docs/platform-guide.md#known-limits)
-- SAML (via an OIDC bridge today), OCR for scanned PDFs, and a librarian role
-- See [docs/roadmap-superpowered.md](docs/roadmap-superpowered.md) for the full plan and its status
+**Planned (see [docs/roadmap.md](docs/roadmap.md)):**
+- **Live verification & core hardening:** Recorded live Anthropic/Bedrock/Vertex benchmarks on real SEC 10-Ks/10-Qs, TOC/section-targeted reading, live verification of external cloud/SaaS integrations (IdPs, S3/GCS, Slack, GitHub/GitLab, Voyage, Message Batches, RFC 3161 CMS verify, real gVisor/Kata), and live agent-mode backtests
+- **Fundamental & multi-manager workflows:** Template-preserving `.xlsx` patching + LibreOffice parity + Excel add-in, Vision/OCR bounding-box citations for scanned PDFs & charts, <60s 4:05 PM Earnings War Room, first-class `actual`/`house`/`consensus` series, ambient email/SharePoint ingestion, multi-hop supply-chain propagation, forensic accounting screen, and pod drawdown-stop ladders
+- **Quant & market-making workflows:** OS-isolated Holdout Data Vault + Global Trial Registry (DSR/PBO/FDR) + static lookahead linter, SLURM/Ray/K8s compute backends + Parquet/ClickHouse/kdb+ mounts, tail-latency & PCAP/ITCH replay PR gates, Mercurial/Phabricator support, and exchange protocol/fee-schedule diff automation
+- **Cross-cutting platform & CISO hardening:** Air-gapped OpenAI-compatible provider (`vLLM`/`SGLang`), `cadre-py` Jupyter/Marimo SDK, live SSE streaming & mid-flight steering, time-travel session debugger, native SAML 2.0 + SCIM 2.0 instant offboarding, CMEK/Vault encryption, OTel/SIEM forwarders, and Helm/Terraform/SBOM air-gapped bundles
 
 ---
 

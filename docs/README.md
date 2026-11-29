@@ -20,7 +20,7 @@
 | [**Roles, Tools & MCP**](roles-and-mcp.md) | Platform Engineers | Built-in role design (`manager`, `worker`, `reviewer`, `judge`, `red_team`), custom `CADRE_ROLES` JSON schema, built-in tool catalog, and integrating internal data sources via stdio MCP servers (`CADRE_MCP_CONFIG`) |
 | [**Operations**](operations.md) | Platform & Compliance | Compose and Kubernetes deployment, Bedrock/Vertex providers, OIDC SSO, operators and roles, wall crossings, pods, the hash-chained audit log and S3/GCS WORM archive, metrics, backup and recovery |
 | [**Control Room API, CLI & Config**](api-and-cli.md) | Operators & Integrators | Full HTTP JSON API reference with curl examples, CLI command & flag reference, authentication, and environment variable reference |
-| [**Engineering Roadmap**](roadmap.md) | Contributors & CTOs | Implementation status, harness engineering methodology, and remaining live-service verification milestones |
+| [**Engineering Roadmap**](roadmap.md) | Contributors & CTOs | Unimplemented roadmap only: live-service verification, Fundamental/Multi-Manager workflows (Track A), Quant/Market-Making workflows (Track B), and Cross-Cutting platform & CISO hardening |
 
 ---
 
