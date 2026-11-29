@@ -412,6 +412,17 @@ pre.code { margin: 9px 0 0; padding: 10px 12px; border-radius: 7px; background: 
 .facts .v { font-weight: 620; margin-top: 3px; font-variant-numeric: tabular-nums; }
 .sec { margin-bottom: 20px; }
 .sec h4 { margin: 0 0 8px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .12em; color: var(--text-3); font-weight: 650; }
+.cite-wrap { display: grid; grid-template-columns: minmax(220px, 34%) 1fr; gap: 0; height: 100%; min-height: 0; }
+.cite-facts { padding: 16px 18px; border-right: 1px solid var(--line); overflow: auto; }
+.cite-src { padding: 16px 20px; overflow: auto; font-family: var(--mono, ui-monospace, monospace); font-size: 12.5px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.cite-src mark { background: color-mix(in srgb, var(--gold) 38%, transparent); color: var(--text); border-radius: 3px; padding: 1px 2px; box-shadow: 0 0 0 1px var(--gold); }
+.mx { border-collapse: separate; border-spacing: 0; width: 100%; }
+.mx th, .mx td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 8px 10px; vertical-align: top; font-size: 12.5px; }
+.mx th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-weight: 600; }
+.mx td.cell { cursor: pointer; min-width: 120px; }
+.mx td.cell:hover { background: var(--surface-2); }
+.mx .v { font-family: var(--mono, ui-monospace, monospace); font-weight: 620; }
+.rl-add { color: var(--green); } .rl-del { color: var(--red); text-decoration: line-through; } .rl-chg { color: var(--amber, #b7791f); }
 .prose { white-space: pre-wrap; color: var(--text); line-height: 1.6; overflow-wrap: anywhere; }
 .timeline { position: relative; padding-left: 20px; }
 .timeline::before { content: ""; position: absolute; left: 4px; top: 6px; bottom: 6px; width: 1px; background: var(--line-2); }
@@ -575,6 +586,22 @@ const store = {
   get(k, d) { try { const v = localStorage.getItem('cadre.' + k); return v == null ? d : v; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('cadre.' + k, v); } catch (e) {} },
 };
+// After SSO sign-in the server redirects to /#sso_token=<jwt>: keep it for this tab only.
+(() => {
+  const m = location.hash.match(/^#sso_token=([A-Za-z0-9_\-.]+)/);
+  if (m) {
+    try { sessionStorage.setItem('cadre.token', m[1]); localStorage.removeItem('cadre.token'); sessionStorage.setItem('cadre.sso', '1'); } catch (e) {}
+    history.replaceState(null, '', location.pathname + '#/overview');
+  }
+})();
+// Short-lived SSO tokens are renewed from the HttpOnly refresh cookie.
+setInterval(async () => {
+  try {
+    if (sessionStorage.getItem('cadre.sso') !== '1') return;
+    const r = await fetch('/auth/refresh', { method: 'POST', credentials: 'same-origin' });
+    if (r.ok) { const b = await r.json(); sessionStorage.setItem('cadre.token', b.token); }
+  } catch (e) {}
+}, 10 * 60 * 1000);
 const tokenStore = {
   get() { try { return sessionStorage.getItem('cadre.token') || localStorage.getItem('cadre.token') || ''; } catch (e) { return ''; } },
   set(v, persist = false) {
@@ -746,6 +773,8 @@ const S = {
   approvals: [], samples: [], events: [], series: null, memory: [], messages: [],
   theses: [], claims: [], forecasts: [], calibration: [], books: [], risk: null, riskBook: 'main',
   outbox: [], spawns: [], overview: [],
+  matrices: [], matrix: null, matrixId: null, redlines: [], docQuery: '', docHits: null,
+  artifacts: [], factor: null, margins: null, recons: [], whatif: null, wiChanges: {},
   online: true, theme: store.get('theme', null),
   boardQuery: '', boardKind: 'all', boardClass: 'all', boardMode: store.get('boardMode', 'kanban'),
   agentRole: 'all', agentStatus: 'all',
@@ -786,6 +815,8 @@ const VIEWS = {
   board:      { label: 'Board',      icon: 'board',      section: 'Desk' },
   inbox:      { label: 'Inbox',      icon: 'inbox',      section: 'Desk' },
   research:   { label: 'Research',   icon: 'memory',     section: 'Desk' },
+  matrix:     { label: 'Matrix',     icon: 'table',      section: 'Desk' },
+  documents:  { label: 'Documents',  icon: 'document',   section: 'Desk' },
   channels:   { label: 'Channels',   icon: 'channels',   section: 'Desk' },
   agents:     { label: 'Agents',     icon: 'agents',     section: 'Operations' },
   spend:      { label: 'Spend',      icon: 'spend',      section: 'Operations' },
@@ -1463,11 +1494,12 @@ R.research = () => {
   const theses = S.theses.map(t => `<div class="panel"><div class="panel-b">
       <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><span class="pill t-${t.status === 'active' ? 'green' : t.status === 'at_risk' ? 'red' : 'slate'}">${esc(fmt.title(t.status))}</span>${classBadge(t.classification)}<span class="pill t-slate mono">confidence ${(t.confidence * 100).toFixed(0)}%</span><div class="spacer"></div><span class="faint small">${fmt.ago(t.updated_at)}</span></div>
       <div style="font-weight:640;font-size:14.5px">${esc(t.title)}</div><div class="prose muted" style="margin-top:5px">${esc(t.statement)}</div>
+      <div style="display:flex;gap:6px;margin-top:9px"><span class="faint small" style="align-self:center">IC memo</span>${['html', 'docx', 'pptx', 'md'].map(f => `<button class="btn sm ghost" data-memo="${t.id}" data-fmt="${f}">${f}</button>`).join('')}</div>
       ${t.positions.length ? `<div class="faint small" style="margin-top:6px">Positions: ${t.positions.map(esc).join(', ')}</div>` : ''}
       ${t.criteria.length ? `<div class="sublist" style="margin-top:10px">${t.criteria.map(c => `<div class="subrow"><span class="pill t-${critTone[c.state] || 'slate'}">${esc(c.state)}</span><span class="pill t-${c.kind === 'kill' ? 'red' : 'teal'}">${esc(c.kind)}</span><span class="ellipsis" style="flex:1">${esc(c.description)}</span><span class="mono small">${esc(c.metric)} ${esc(c.op)} ${c.threshold} · now ${c.last_value ?? '—'}</span></div>`).join('')}</div>` : ''}
       ${t.evidence.length ? `<div class="faint small" style="margin-top:9px">${t.evidence.filter(e => e.direction === 'for').length} pieces of evidence for · ${t.evidence.filter(e => e.direction === 'against').length} against</div>` : ''}
     </div></div>`).join('');
-  const claims = S.claims.slice(0, 60).map(c => `<tr><td>${statePill(c.status === 'verified' ? 'done' : 'changes_needed').replace(/>[^<]+</, '>' + esc(c.status) + '<')}</td><td class="ellipsis" style="max-width:420px">${c.tainted ? '<span class="faint">(statement withheld: untrusted provenance)</span>' : esc(c.statement)}</td><td class="mono">${c.value ?? '—'} ${esc(c.unit || '')}</td><td class="faint small">${esc(c.formula ? 'derived' : 'quoted')}</td></tr>`).join('');
+  const claims = S.claims.slice(0, 60).map(c => `<tr data-claim="${c.id}" style="cursor:pointer" title="Open the source at this claim"><td>${statePill(c.status === 'verified' ? 'done' : 'changes_needed').replace(/>[^<]+</, '>' + esc(c.status) + '<')}</td><td class="ellipsis" style="max-width:420px">${c.tainted ? '<span class="faint">(statement withheld: untrusted provenance)</span>' : esc(c.statement)}</td><td class="mono">${c.value ?? '—'} ${esc(c.unit || '')}</td><td class="faint small">${esc(c.formula ? 'derived' : 'quoted')}${c.page ? ` · p.${c.page}` : ''}</td></tr>`).join('');
   const open = S.forecasts.filter(f => f.status === 'open').length;
   const cal = S.calibration.map(c => `<tr><td>${esc(c.role)}</td><td class="mono small">${esc(c.model)}</td><td>${c.resolved}</td><td class="mono">${c.mean_brier != null ? c.mean_brier.toFixed(3) : '—'}</td><td class="mono">${pctf(c.median_abs_pct_error)}</td><td class="mono">${pctf(c.interval_coverage)}</td></tr>`).join('');
   return `<div class="page-head"><div><div class="eyebrow">Theses, evidence &amp; calibration</div><h1>Research</h1><div class="sub">Theses with kill criteria watched against the metric store, every figure as a mechanically verified claim, and forecasts scored when the numbers are published.</div></div></div>
@@ -1481,6 +1513,78 @@ R.research = () => {
       </div>
     </div>`;
 };
+
+R.matrix = () => {
+  if (!S.project) return skeleton();
+  const head = `<div class="page-head"><div><div class="eyebrow">Cross-document extraction</div><h1>Research matrix</h1><div class="sub">Rows are companies or documents, columns are questions. Agents fill cells in parallel, and every cell is a mechanically verified claim: click a cell to see the exact passage in its source.</div></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;flex-shrink:0">
+      ${S.matrices.length ? `<select class="input" id="matrixSel" style="width:270px">${S.matrices.map(m => `<option value="${m.id}" ${m.id === S.matrixId ? 'selected' : ''}>${esc(m.name)} · ${m.filled}/${m.cells}</option>`).join('')}</select>` : ''}
+      ${S.matrix ? `<button class="btn" data-mxrun="${S.matrix.id}">${ic('play')}Run empty cells</button>` : ''}
+    </div></div>`;
+  const m = S.matrix;
+  if (!m) return head + `<div class="panel">${emptyState('table', 'No matrices yet', 'POST /api/projects/{id}/matrices with rows (entities or source ids) and columns (questions with a metric), or run cadre docs matrix-create.')}</div>`;
+  const cellOf = (r, c) => m.cells.find(x => x.row_id === r.id && x.col_id === c.id);
+  const tone = { filled: 'green', running: 'accent', not_found: 'slate', failed: 'red', empty: 'slate', withheld: 'amber' };
+  const counts = m.cells.reduce((a, c) => (a[c.status] = (a[c.status] || 0) + 1, a), {});
+  const body = m.rows.map(r => `<tr><th style="position:static;background:var(--surface)"><div>${esc(r.label)}</div><div class="faint small">${esc(r.ticker || r.source_title || '')}</div></th>${m.columns.map(c => { const x = cellOf(r, c); if (!x) return '<td></td>';
+      const inner = x.status === 'filled' ? `<div class="v">${x.value ?? '—'} <span class="faint small">${esc(x.unit || '')}</span></div><div class="faint small">${x.page ? 'p.' + x.page + ' · ' : ''}verified</div>` : `<span class="pill t-${tone[x.status] || 'slate'}">${esc(x.status.replace('_', ' '))}</span>${x.note ? `<div class="faint small" style="margin-top:4px">${esc(x.note)}</div>` : ''}`;
+      return `<td class="cell" ${x.claim_id ? `data-claim="${x.claim_id}"` : x.task_id ? `data-task="${x.task_id}"` : ''}>${inner}</td>`; }).join('')}</tr>`).join('');
+  return head + `<div class="kpis" style="margin-bottom:14px">${kpi('Cells', m.cells.length, `${m.rows.length} rows × ${m.columns.length} columns`)}${kpi('Filled', counts.filled || 0, 'each a verified claim')}${kpi('Running', counts.running || 0, 'agents working')}${kpi('Not found / failed', (counts.not_found || 0) + (counts.failed || 0), 'with the agent’s reason')}</div>
+    <div class="panel"><div class="table-wrap"><table class="mx"><thead><tr><th></th>${m.columns.map(c => `<th>${esc(c.question)}<div class="faint small mono">${esc([c.metric, c.unit, c.period].filter(Boolean).join(' · '))}</div></th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div></div>`;
+};
+
+R.documents = () => {
+  if (!S.project) return skeleton();
+  const snip = s => esc(s).replace(/&lt;b&gt;/g, '<b style="color:var(--text);font-weight:600">').replace(/&lt;\/b&gt;/g, '</b>');
+  const hits = S.docHits ? S.docHits.hits.map(h => `<div class="subrow" style="align-items:flex-start"><span class="pill t-${h.fts_rank && h.vector_rank ? 'green' : h.vector_rank ? 'violet' : 'accent'}">${h.fts_rank && h.vector_rank ? 'keyword + semantic' : h.vector_rank ? 'semantic' : 'keyword'}</span><div style="flex:1;min-width:0"><div style="font-weight:600">${esc(h.title)} <span class="faint small">${esc(h.kind)}</span></div><div class="faint small" style="margin-top:3px">${snip(h.snippet)}</div></div><span class="mono small faint">${h.score.toFixed(4)}</span></div>`).join('') || '<div class="faint small">No matches.</div>' : '<div class="faint small">Search filings, transcripts and notes. Full-text ranking is fused with embedding similarity (Reciprocal Rank Fusion), so differently worded disclosures still match.</div>';
+  const reds = S.redlines.map(r => `<div class="subrow" data-redline="${r.id}" style="cursor:pointer"><span class="pill t-${r.material.length ? 'red' : 'slate'}">${(r.max_materiality * 100).toFixed(0)}</span><div style="flex:1;min-width:0"><div class="ellipsis">${esc(r.entity_name || '')} ${esc(r.prev_title)} → ${esc(r.cur_title)}</div><div class="faint small">${r.material.length ? 'material: ' + r.material.map(esc).join(', ') : 'no material changes'}${r.signal_id ? ' · signal ' + r.signal_id : ''}</div></div><span class="faint small">${fmt.ago(r.created_at)}</span></div>`).join('');
+  return `<div class="page-head"><div><div class="eyebrow">Document intelligence</div><h1>Documents</h1><div class="sub">Hybrid retrieval over every stored source, and deterministic redlines between consecutive filings that raise signals when material language changes.</div></div></div>
+    <div class="cols c-2-1"><div class="panel"><div class="panel-h"><h3>Hybrid search</h3>${S.docHits ? `<span class="pill t-slate mono">${esc(S.docHits.model)}${S.docHits.pgvector ? ' · pgvector' : ' · exact'}</span>` : ''}</div><div class="panel-b"><input class="input" id="docSearch" placeholder="e.g. capital expenditure plans for new fabs" value="${esc(S.docQuery)}" style="width:100%;margin-bottom:12px"><div class="sublist">${hits}</div></div></div>
+    <div class="stack" style="align-self:start"><div class="panel"><div class="panel-h"><h3>Deliverables</h3><span class="pill t-slate">${S.artifacts.length}</span></div><div class="panel-b"><div class="sublist">${S.artifacts.map(a => `<div class="subrow" data-artifact="${a.id}" data-name="${esc(a.name)}" style="cursor:pointer"><span class="pill t-${a.kind === 'workbook' ? 'green' : 'violet'}">${esc(a.kind)}</span><span class="ellipsis" style="flex:1">${esc(a.name)}</span><span class="faint small">${(a.size / 1024).toFixed(0)} KB · ${fmt.ago(a.created_at)}</span></div>`).join('') || '<div class="faint small">Verified workbooks and IC memos appear here.</div>'}</div></div></div>
+    <div class="panel"><div class="panel-h"><h3>Filing redlines</h3><span class="pill t-slate">${S.redlines.length}</span></div><div class="panel-b"><div class="sublist">${reds || '<div class="faint small">No redlines yet. Ingest consecutive filings of the same form, or call compare_filings.</div>'}</div></div></div></div></div>`;
+};
+
+async function openCitation(id) {
+  S.drawer = { kind: 'citation', id };
+  openDrawer(`<div class="drawer-b">${skeleton()}</div>`);
+  try {
+    const c = await api(`/claims/${id}/citation`);
+    const k = c.claim;
+    let src = '';
+    if (c.derived) {
+      src = `<div class="cite-src"><div class="faint">Derived claim: recomputed in code from verified inputs.</div><pre class="code">${esc(k.formula || '')}</pre>${Object.entries(c.inputs || {}).map(([n, cid]) => `<div class="subrow" data-claim="${cid}" style="cursor:pointer"><span class="mono">${esc(n)}</span><span class="faint small mono">${cid}</span></div>`).join('')}</div>`;
+    } else {
+      const t = c.text || '', h = c.highlight;
+      const chars = Array.from(t);
+      const body = h ? esc(chars.slice(0, h[0]).join('')) + '<mark id="citeMark">' + esc(chars.slice(h[0], h[1]).join('')) + '</mark>' + esc(chars.slice(h[1]).join('')) : esc(t);
+      src = `<div class="cite-src">${c.window_start > 0 ? '<div class="faint small">…</div>' : ''}${body}${c.window_start + chars.length < c.source.chars ? '<div class="faint small">…</div>' : ''}</div>`;
+    }
+    const sg = c.segment;
+    const where = sg ? [`page ${sg.page}`, sg.table_no != null ? `table ${sg.table_no}, row ${sg.row_no}, column ${sg.col_no}` : '', sg.kind === 'turn' ? `${sg.attrs.speaker} (${sg.attrs.role}, ${String(sg.attrs.section).replace('_', ' ')})` : '', sg.kind !== 'table_cell' && sg.kind !== 'turn' ? sg.kind : ''].filter(Boolean).join(' · ') : '';
+    $('#drawer').innerHTML = `<div class="drawer-h"><div style="flex:1;min-width:0"><div style="display:flex;gap:6px;margin-bottom:7px;flex-wrap:wrap"><span class="pill t-${k.status === 'verified' ? 'green' : 'red'}">${esc(k.status)}</span>${classBadge(k.classification)}${c.source && c.source.tainted ? '<span class="pill t-amber">untrusted source</span>' : ''}</div><h2>${esc(c.source ? c.source.title : 'Derived claim')}</h2><div class="faint small">${esc(where)}</div></div><button class="btn icon ghost" data-act="closeDrawer" title="Close (Esc)">${ic('x')}</button></div>
+      <div class="drawer-b" style="padding:0;overflow:hidden"><div class="cite-wrap"><div class="cite-facts">
+        <div class="k faint small">Claim</div><div class="prose" style="margin:4px 0 12px">${k.tainted ? '<span class="faint">(statement withheld: untrusted provenance)</span>' : esc(k.statement)}</div>
+        <div class="facts" style="grid-template-columns:1fr 1fr"><div><div class="k">Value</div><div class="v mono">${k.value ?? '—'} ${esc(k.unit || '')}</div></div><div><div class="k">Period</div><div class="v">${esc(k.period || k.period_end || '—')}</div></div><div><div class="k">Metric</div><div class="v mono small">${esc(k.metric || '—')}</div></div><div><div class="k">Confidence</div><div class="v">${k.confidence != null ? (k.confidence * 100).toFixed(0) + '%' : '—'}</div></div></div>
+        <div class="k faint small" style="margin-top:12px">Verification</div><div class="small">${esc(k.verify_note)}</div>
+        ${k.quote ? `<div class="k faint small" style="margin-top:12px">Quoted text</div><div class="small mono">“${esc(k.quote)}”</div>` : ''}
+        ${c.source ? `<div class="k faint small" style="margin-top:12px">Source</div><div class="small">${esc(c.source.kind)} · ${c.source.published_at ? fmt.datetime(c.source.published_at) : 'undated'}${c.source.url ? `<div class="mono small ellipsis"><a href="${esc(c.source.url)}" target="_blank" rel="noopener">${esc(c.source.url)}</a></div>` : ''}</div>` : ''}
+        <div class="faint small mono" style="margin-top:12px">${esc(k.author)} · ${k.id}</div>
+      </div>${src}</div></div>`;
+    const mk = document.getElementById('citeMark'); if (mk) mk.scrollIntoView({ block: 'center' });
+  } catch (e) { toast(e.message, 'red'); }
+}
+
+async function openRedline(id) {
+  S.drawer = { kind: 'redline', id };
+  openDrawer(`<div class="drawer-b">${skeleton()}</div>`);
+  try {
+    const r = await api(`/redlines/${id}`);
+    const secs = r.sections.filter(x => x.changes.length).sort((a, b) => b.materiality - a.materiality);
+    const ch = c => c.op === 'added' ? `<div class="rl-add">+ ${esc(c.text)}</div>` : c.op === 'removed' ? `<div class="rl-del">− ${esc(c.text)}</div>` : `<div class="rl-chg">~ ${esc(c.redline).replace(/\[-(.*?)-\]/g, '<span class="rl-del">$1</span>').replace(/\{\+(.*?)\+\}/g, '<span class="rl-add">$1</span>')}</div>`;
+    $('#drawer').innerHTML = `<div class="drawer-h"><div style="flex:1"><h2>Filing redline</h2><div class="faint small">max materiality ${(r.max_materiality * 100).toFixed(0)} · material: ${r.material.join(', ') || 'none'}</div></div><button class="btn icon ghost" data-act="closeDrawer">${ic('x')}</button></div>
+      <div class="drawer-b">${secs.map(x => `<div class="sec"><h4>${esc(x.title)} <span class="pill t-${r.material.includes(x.key) ? 'red' : 'slate'}">${(x.materiality * 100).toFixed(0)}</span> <span class="faint small">${(x.change_ratio * 100).toFixed(0)}% changed</span></h4>${x.flags.length ? `<div class="small" style="margin-bottom:6px">${x.flags.map(f => `<span class="pill t-amber">${esc(f)}</span>`).join(' ')}</div>` : ''}<div class="small" style="line-height:1.6">${x.changes.slice(0, 60).map(ch).join('')}</div></div>`).join('') || '<div class="faint">No changes.</div>'}</div>`;
+  } catch (e) { toast(e.message, 'red'); }
+}
 
 R.risk = () => {
   const r = S.risk;
@@ -1499,8 +1603,67 @@ R.risk = () => {
     ${x.breaches.length ? `<div class="panel" style="border-color:var(--red);margin-bottom:14px"><div class="panel-h"><h3>Breaches</h3><span class="pill t-red">${x.breaches.length}</span></div><div class="panel-b"><div class="sublist">${x.breaches.map(b => `<div class="subrow"><span class="pill t-red">breach</span><span>${esc(b)}</span></div>`).join('')}</div></div></div>` : ''}
     <div class="cols c-2-1"><div class="panel"><div class="panel-h"><h3>Scenarios</h3></div><div class="table-wrap"><table class="t"><thead><tr><th>Scenario</th><th>P&amp;L % NAV</th><th>Excess after</th><th>Worst</th></tr></thead><tbody>${x.scenarios.map(s => `<tr><td>${esc(s.name)}${s.margin_call ? ' <span class="pill t-red">margin call</span>' : ''}</td><td class="mono" style="color:var(--${s.pnl < 0 ? 'red' : 'green'})">${pctf(s.pnl_pct_nav)}</td><td class="mono">${fmt.num(Math.round(s.excess_after))}</td><td class="small">${s.worst.slice(0, 3).map(w => esc(w[0])).join(', ')}</td></tr>`).join('')}</tbody></table></div></div>
     <div class="stack"><div class="panel"><div class="panel-h"><h3>Themes (% NAV)</h3></div><div class="panel-b"><div class="sublist">${Object.entries(e.themes).map(([k, v]) => `<div class="subrow"><span style="flex:1">${esc(k)}</span><span class="mono">${pctf(v)}</span></div>`).join('') || '<div class="faint small">No themes tagged.</div>'}</div></div></div>
-    <div class="panel"><div class="panel-h"><h3>Liquidity</h3></div><div class="panel-b"><div class="sublist"><div class="subrow"><span style="flex:1">Exit in 1 day</span><span class="mono">${pctf(l.exit_1d)}</span></div><div class="subrow"><span style="flex:1">Exit in 5 days</span><span class="mono">${pctf(l.exit_5d)}</span></div><div class="subrow"><span style="flex:1">Exit in 20 days</span><span class="mono">${pctf(l.exit_20d)}</span></div><div class="subrow"><span style="flex:1">No ADV data</span><span class="mono">${pctf(l.unknown_share)}</span></div></div></div></div></div></div>`;
+    <div class="panel"><div class="panel-h"><h3>Liquidity</h3></div><div class="panel-b"><div class="sublist"><div class="subrow"><span style="flex:1">Exit in 1 day</span><span class="mono">${pctf(l.exit_1d)}</span></div><div class="subrow"><span style="flex:1">Exit in 5 days</span><span class="mono">${pctf(l.exit_5d)}</span></div><div class="subrow"><span style="flex:1">Exit in 20 days</span><span class="mono">${pctf(l.exit_20d)}</span></div><div class="subrow"><span style="flex:1">No ADV data</span><span class="mono">${pctf(l.unknown_share)}</span></div></div></div></div></div></div>
+    ${whatIfPanel(r)}
+    <div class="cols c-2-1" style="margin-top:14px">${factorPanel()}<div class="stack">${marginPanel()}${reconPanel()}</div></div>`;
 };
+
+function whatIfPanel(r) {
+  const pos = (r.positions || []).filter(p => !p.option_type);
+  const w = S.whatif;
+  const row = p => { const v = S.wiChanges[p.instrument]; return `<tr><td class="mono">${esc(p.instrument)}</td><td class="mono r">${fmt.num(p.quantity)}</td><td><input class="input wi" data-inst="${esc(p.instrument)}" style="width:120px;height:28px" value="${v != null ? v : p.quantity}"></td><td class="mono r">${fmt.num(Math.round(p.quantity * p.price * (p.multiplier || 1)))}</td></tr>`; };
+  const extra = Object.keys(S.wiChanges).filter(k => !pos.find(p => p.instrument === k));
+  const d = w && w.what_if.delta;
+  const cell = (k, f = pctf) => d ? `<div class="subrow"><span style="flex:1">${k[0]}</span><span class="mono">${f(d[k[1]][0])} → <b>${f(d[k[1]][1])}</b></span></div>` : '';
+  const lev = x => (x == null ? '—' : x.toFixed(2) + 'x');
+  const num = x => fmt.num(Math.round(x));
+  return `<div class="panel" style="margin-top:14px"><div class="panel-h"><h3>What-if sizing</h3><span class="sub">Edit target quantities; leverage, margin, liquidity, scenarios and 13D/13G flags recompute before anything is proposed.</span><div class="spacer"></div><button class="btn sm ghost" data-act="wiAdd">${ic('plus')}Add name</button><button class="btn sm ghost" data-act="wiReset">Reset</button></div>
+    <div class="cols c-2-1"><div class="table-wrap"><table class="t"><thead><tr><th>Instrument</th><th class="r">Now</th><th>Target qty</th><th class="r">Market value</th></tr></thead><tbody>${pos.map(row).join('')}${extra.map(k => `<tr><td class="mono">${esc(k)} <span class="pill t-accent">new</span></td><td class="mono r">0</td><td><input class="input wi" data-inst="${esc(k)}" style="width:120px;height:28px" value="${S.wiChanges[k]}"></td><td></td></tr>`).join('')}</tbody></table></div>
+    <div class="panel-b">${w ? `<div class="sublist">${cell(['Gross leverage', 'gross_leverage'], lev)}${cell(['Net leverage', 'net_leverage'], lev)}${cell(['Margin excess', 'margin_excess'], num)}${cell(['Margin utilisation', 'margin_utilization'])}${cell(['Exit in 5 days', 'exit_5d'])}${cell(['Worst scenario (% NAV)', 'worst_scenario_pct_nav'])}
+      <div class="subrow"><span style="flex:1">Fall to margin call</span><span class="mono">${d.drawdown_to_call.map(x => x == null ? 'none' : pctf(x)).join(' → ')}</span></div></div>
+      ${w.what_if.new_breaches.map(b => `<div class="subrow"><span class="pill t-red">new breach</span><span>${esc(b)}</span></div>`).join('')}${w.what_if.cleared_breaches.map(b => `<div class="subrow"><span class="pill t-green">cleared</span><span>${esc(b)}</span></div>`).join('')}${(w.flags || []).map(f => `<div class="subrow"><span class="pill t-amber">13D/13G</span><span>${esc(f)}</span></div>`).join('')}` : '<div class="faint small">Change a quantity to see the impact.</div>'}</div></div></div>`;
+}
+
+function factorPanel() {
+  const f = S.factor;
+  if (!f) return `<div class="panel"><div class="panel-h"><h3>Factor &amp; covariance risk</h3></div><div class="panel-b faint small">Needs close_price history for at least two positions (the price poller records it, or POST /api/metrics).</div></div>`;
+  const usd = x => fmt.num(Math.round(x));
+  return `<div class="panel"><div class="panel-h"><h3>Factor &amp; covariance risk</h3><span class="sub">${f.periods} periods · shrinkage ${f.shrinkage.toFixed(2)}</span></div><div class="panel-b">
+    <div class="kpis" style="margin-bottom:12px">${kpi('1-period VaR 95%', usd(f.var95), `CVaR ${usd(f.cvar95)}`)}${kpi('VaR 99%', usd(f.var99), `CVaR ${usd(f.cvar99)}`)}${kpi('Historical VaR 95%', f.hist_var95 == null ? '—' : usd(f.hist_var95), f.hist_cvar95 == null ? '' : `CVaR ${usd(f.hist_cvar95)}`)}${kpi('Factor share', pctf(f.factor_variance_share), `idiosyncratic ${pctf(f.idio_variance_share)}`)}</div>
+    <div class="table-wrap"><table class="t"><thead><tr><th>Position</th><th class="r">Exposure</th><th class="r">Risk share</th><th class="r">Market beta</th><th class="r">Idio vol</th></tr></thead><tbody>${f.contributions.map(c => `<tr><td class="mono">${esc(c.instrument)}</td><td class="mono r">${usd(c.exposure)}</td><td class="mono r">${pctf(c.share)}</td><td class="mono r">${(c.betas.market || 0).toFixed(2)}</td><td class="mono r">${pctf(c.idio_vol)}</td></tr>`).join('')}</tbody></table></div>
+    <div class="sublist" style="margin-top:10px">${Object.entries(f.factor_contributions).map(([k, v]) => `<div class="subrow"><span style="flex:1">${esc(k)}</span><span class="mono">${pctf(v)} of variance</span></div>`).join('')}
+    ${f.clusters.map(c => `<div class="subrow"><span class="pill t-amber">correlated</span><span>${c.map(esc).join(' · ')}</span></div>`).join('')}
+    ${f.crowding ? `<div class="subrow"><span class="pill t-violet">crowding</span><span>${pctf(f.crowding.gross_share)} of gross in crowded names (net ${pctf(f.crowding.net_share)})</span></div>` : ''}</div></div></div>`;
+}
+
+function marginPanel() {
+  const m = S.margins;
+  if (!m) return '';
+  return `<div class="panel"><div class="panel-h"><h3>Prime-broker margin</h3></div><div class="panel-b"><div class="sublist">${m.map(x => `<div class="subrow"><span style="flex:1">${x.profile === 'reg_t' ? 'Reg-T' : 'Portfolio margin'}</span><span class="mono">${fmt.num(Math.round(x.requirement))} · ${pctf(x.utilization)} used</span></div>`).join('')}</div><div class="faint small" style="margin-top:6px">Includes house liquidity and concentration haircuts.</div></div></div>`;
+}
+
+function reconPanel() {
+  const r = S.recons[0];
+  return `<div class="panel"><div class="panel-h"><h3>Reconciliation</h3>${r ? `<span class="pill t-${r.breaks ? 'red' : 'green'}">${r.breaks} breaks</span>` : ''}</div><div class="panel-b">${r ? `<div class="faint small" style="margin-bottom:6px">${esc(r.source)} · ${fmt.ago(r.created_at)} · ${r.positions} PB positions</div><div class="sublist">${r.items.map(b => `<div class="subrow"><span class="pill t-red">${esc(b.kind.replace(/_/g, ' '))}</span><span class="mono" style="flex:1">${esc(b.instrument)}</span><span class="mono small">${b.ours ?? '—'} vs ${b.theirs ?? '—'}</span></div>`).join('') || '<div class="faint small">Book and prime broker agree.</div>'}</div>` : '<div class="faint small">Point CADRE_PB_DROP_DIR at the prime broker\u2019s drop folder, or POST /api/books/{name}/recon.</div>'}</div></div>`;
+}
+
+let wiTimer;
+function runWhatIf() {
+  clearTimeout(wiTimer);
+  wiTimer = setTimeout(async () => {
+    const changes = Object.entries(S.wiChanges).filter(([, v]) => v !== '' && !isNaN(Number(v))).map(([k, v]) => ({ instrument: k, quantity: Number(v) }));
+    if (!changes.length) { S.whatif = null; render(); return; }
+    try { S.whatif = await post(`/books/${encodeURIComponent(S.riskBook)}/whatif`, { changes }); render(); } catch (e) { toast(e.message, 'red'); }
+  }, 250);
+}
+
+async function download(path, name) {
+  const headers = { 'x-cadre-user': S.me }; const tok = tokenStore.get(); if (tok) headers.authorization = 'Bearer ' + tok;
+  const res = await fetch('/api' + path, { headers });
+  if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(b.error || res.statusText); }
+  const blob = await res.blob();
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 
 R.memory = () => {
   if (!S.project) return skeleton();
@@ -1560,6 +1723,7 @@ async function checkAuth() {
     const a = await res.json();
     S.authRequired = !!a.auth_required;
     S.authenticated = !!a.authenticated;
+    S.ssoEnabled = !!a.sso;
     if (S.authRequired && !S.authenticated) {
       openAuthModal();
       return false;
@@ -1602,6 +1766,17 @@ async function load() {
         jobs.push(api(`/projects/${pid}/forecasts`).then(x => S.forecasts = x));
         jobs.push(api(`/calibration?project=${pid}`).then(x => S.calibration = x));
       }
+      if (v === 'matrix') {
+        jobs.push(api(`/projects/${pid}/matrices`).then(x => {
+          S.matrices = x;
+          if (!S.matrixId || !x.find(m => m.id === S.matrixId)) S.matrixId = x.length ? x[0].id : null;
+          return S.matrixId ? api(`/matrices/${S.matrixId}`).then(m => S.matrix = m) : (S.matrix = null);
+        }));
+      }
+      if (v === 'documents') {
+        jobs.push(api('/redlines').then(x => S.redlines = x).catch(() => S.redlines = []));
+        jobs.push(api(`/projects/${pid}/artifacts`).then(x => S.artifacts = x).catch(() => S.artifacts = []));
+      }
       if (v === 'compliance') {
         jobs.push(api(`/projects/${pid}/outbox`).then(x => S.outbox = x));
         jobs.push(api(`/projects/${pid}/spawns`).then(x => S.spawns = x));
@@ -1611,6 +1786,9 @@ async function load() {
     if (v === 'risk') {
       jobs.push(api('/books').then(x => S.books = x).catch(() => S.books = []));
       jobs.push(api(`/books/${encodeURIComponent(S.riskBook)}/risk`).then(x => S.risk = x).catch(() => S.risk = null));
+      jobs.push(api(`/books/${encodeURIComponent(S.riskBook)}/factor-risk`).then(x => S.factor = x).catch(() => S.factor = null));
+      jobs.push(api(`/books/${encodeURIComponent(S.riskBook)}/margin`).then(x => S.margins = x).catch(() => S.margins = null));
+      jobs.push(api(`/books/${encodeURIComponent(S.riskBook)}/recon`).then(x => S.recons = x).catch(() => S.recons = []));
     }
     await Promise.all(jobs);
     S.online = true;
@@ -1623,13 +1801,13 @@ async function load() {
 function render() {
   renderChrome();
   const active = document.activeElement;
-  const keep = active && ['boardSearch', 'auditSearch'].includes(active.id) ? { id: active.id, pos: active.selectionStart } : null;
+  const keep = active && (['boardSearch', 'auditSearch', 'docSearch'].includes(active.id) || (active.classList && active.classList.contains('wi'))) ? { id: active.id, inst: active.dataset && active.dataset.inst, pos: active.selectionStart } : null;
   const sc = $('#view .scroll-keep'); const top = sc ? sc.scrollTop : 0;
   const tw = $('#view .table-wrap'); const ttop = tw ? tw.scrollTop : 0;
   CHARTS.length = 0;
   $('#view').innerHTML = (R[S.view] || R.overview)();
   paintCharts();
-  if (keep) { const el = document.getElementById(keep.id); if (el) { el.focus(); el.setSelectionRange(keep.pos, keep.pos); } }
+  if (keep) { const el = keep.inst ? document.querySelector(`input.wi[data-inst="${keep.inst}"]`) : document.getElementById(keep.id); if (el) { el.focus(); try { el.setSelectionRange(keep.pos, keep.pos); } catch (_) {} } }
   const sc2 = $('#view .scroll-keep'); if (sc2) sc2.scrollTop = top;
   const tw2 = $('#view .table-wrap'); if (tw2) tw2.scrollTop = ttop;
   if (S.drawer && S.drawer.kind === 'task') refreshDrawer();
@@ -1767,7 +1945,8 @@ function askText({ title, body, label, placeholder = '', confirm = 'Confirm', to
 }
 
 function openAuthModal(errMsg = '') {
-  openModal(`<div class="modal-h"><div class="eyebrow">${ic('lock')} Protected deployment</div><h3>Sign in to Cadre Control Room</h3><p>This server requires <span class="mono">CADRE_API_TOKEN</span>. Enter the bearer token to authenticate.</p></div>
+  const sso = S.ssoEnabled ? `<div class="modal-b" style="padding-bottom:0"><a class="btn primary" href="/auth/oidc/login" style="width:100%;justify-content:center">${ic('lock')}Sign in with your company account (SSO)</a><div class="faint small" style="text-align:center;margin-top:8px">or use a personal operator token</div></div>` : '';
+  openModal(`<div class="modal-h"><div class="eyebrow">${ic('lock')} Protected deployment</div><h3>Sign in to Cadre Control Room</h3><p>${S.ssoEnabled ? 'Sign in through your identity provider, or enter an operator token.' : 'This server requires <span class="mono">CADRE_API_TOKEN</span>. Enter the bearer token to authenticate.'}</p></div>${sso}
     <form class="modal-b" id="authForm" onsubmit="return false">
       ${errMsg ? `<div class="banner red" style="margin:0">${ic('alert')}<span>${esc(errMsg)}</span></div>` : ''}
       <div class="field"><label>API Token</label><input class="input mono" type="password" name="token" required autofocus placeholder="Enter bearer token"></div>
@@ -2006,12 +2185,25 @@ function exportAuditJson() {
    Event wiring
    =================================================================== */
 document.addEventListener('click', async e => {
-  const el = e.target.closest('[data-act],[data-task],[data-agent],[data-approval],[data-decide],[data-resolve],[data-sample],[data-stop],[data-cancel],[data-project],[data-kind],[data-bmode],[data-arole],[data-astatus],[data-ch],[data-event],[data-copy]');
+  const el = e.target.closest('[data-act],[data-claim],[data-redline],[data-mxrun],[data-memo],[data-artifact],[data-task],[data-agent],[data-approval],[data-decide],[data-resolve],[data-sample],[data-stop],[data-cancel],[data-project],[data-kind],[data-bmode],[data-arole],[data-astatus],[data-ch],[data-event],[data-copy]');
   if (!el) { if (!e.target.closest('#menu') && !e.target.closest('#switcher')) $('#menu').classList.remove('on'); return; }
   const d = el.dataset;
   if (el.tagName === 'A' && (d.task || d.agent)) e.preventDefault();
   try {
-    if (d.copy) {
+    if (d.memo) {
+      if (d.fmt === 'html') { const w = window.open('', '_blank'); const headers = { 'x-cadre-user': S.me }; const tok = tokenStore.get(); if (tok) headers.authorization = 'Bearer ' + tok; const res = await fetch(`/api/theses/${d.memo}/export?format=html`, { headers }); w.document.write(await res.text()); w.document.close(); }
+      else { await download(`/theses/${d.memo}/export?format=${d.fmt}`, `IC memo.${d.fmt}`); toast('Memo exported'); }
+    } else if (d.artifact) {
+      await download(`/artifacts/${d.artifact}`, d.name || 'artifact');
+    } else if (d.claim) {
+      e.stopPropagation(); openCitation(d.claim);
+    } else if (d.redline) {
+      openRedline(d.redline);
+    } else if (d.mxrun) {
+      el.disabled = true;
+      const r = await post(`/matrices/${d.mxrun}/run`, {});
+      toast(`${r.tasks.length} cell tasks started`, 'green'); load();
+    } else if (d.copy) {
       e.stopPropagation();
       await navigator.clipboard.writeText(d.copy);
       toast('Copied to clipboard');
@@ -2021,6 +2213,8 @@ document.addEventListener('click', async e => {
         newTask: newTaskModal, newProject: newProjectModal, editSpec: editSpecModal,
         editRestricted: editRestrictedModal, editLimits: editLimitsModal,
         closeDrawer, closeModal, exportAudit, exportAuditJson,
+        wiReset: () => { S.wiChanges = {}; S.whatif = null; render(); },
+        wiAdd: async () => { const t = await askText({ title: 'Add a name to the what-if', body: 'Ticker and quantity, e.g. AMD 5000 (price is taken from the book or the last close).', label: 'Ticker and quantity', confirm: 'Add', required: true }); if (!t) return; const [k, q] = t.trim().split(/\s+/); S.wiChanges[k.toUpperCase()] = q || '0'; runWhatIf(); render(); },
       };
       acts[d.act] && acts[d.act]();
     } else if (d.approval) {
@@ -2082,6 +2276,8 @@ document.addEventListener('submit', async e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'boardSearch') { S.boardQuery = e.target.value; render(); }
   if (e.target.id === 'auditSearch') { S.auditQuery = e.target.value; render(); }
+  if (e.target.id === 'docSearch') { S.docQuery = e.target.value; }
+  if (e.target.classList && e.target.classList.contains('wi')) { S.wiChanges[e.target.dataset.inst] = e.target.value; runWhatIf(); }
 });
 document.addEventListener('change', e => {
   if (e.target.id === 'feedCalls') { S.feedCalls = e.target.checked; load(); }
@@ -2089,10 +2285,16 @@ document.addEventListener('change', e => {
   if (e.target.id === 'auditClass') { S.auditClass = e.target.value; render(); }
   if (e.target.id === 'boardClass') { S.boardClass = e.target.value; render(); }
   if (e.target.id === 'riskBook') { S.riskBook = e.target.value; load(); }
+  if (e.target.id === 'matrixSel') { S.matrixId = e.target.value; load(); }
 });
 document.addEventListener('keydown', e => {
   const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openPalette(); return; }
+  if (e.key === 'Enter' && document.activeElement && document.activeElement.id === 'docSearch') {
+    S.docQuery = document.activeElement.value;
+    api(`/projects/${S.pid}/search?q=${encodeURIComponent(S.docQuery)}`).then(x => { S.docHits = x; render(); }).catch(err => toast(err.message, 'red'));
+    return;
+  }
   if (e.key === 'Escape') { if ($('#modalWrap').classList.contains('on')) closeModal(); else if (S.drawer) closeDrawer(); else $('#menu').classList.remove('on'); return; }
   if (typing || e.metaKey || e.ctrlKey || e.altKey || $('#modalWrap').classList.contains('on')) return;
   if (e.key === 'n') { e.preventDefault(); newTaskModal(); return; }
@@ -2124,6 +2326,8 @@ function route() {
   render();
   load();
   window.scrollTo(0, 0);
+  const claim = (location.hash.match(/[?&]claim=([0-9a-f-]{36})/) || [])[1];
+  if (claim) setTimeout(() => openCitation(claim), 150);
 }
 window.addEventListener('hashchange', route);
 let resizeTimer; window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); });

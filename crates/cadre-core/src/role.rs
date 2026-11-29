@@ -197,10 +197,15 @@ are recomputed in code. Submissions with unverified or uncited figures are rejec
                     "add_source",
                     "search_sources",
                     "read_source",
+                    "read_table",
                     "record_claim",
                     "search_claims",
                     "query_metric",
                     "run_python",
+                    "compare_filings",
+                    "fill_matrix_cell",
+                    "build_workbook",
+                    "export_memo",
                     "edgar_lookup",
                     "edgar_filings",
                     "edgar_fetch_filing",
@@ -256,9 +261,11 @@ missing or contradicted by other sources, and does the conclusion follow? Call a
                     "find_entity",
                     "search_sources",
                     "read_source",
+                    "read_table",
                     "search_claims",
                     "query_metric",
                     "run_python",
+                    "compare_filings",
                 ]),
                 max_steps: 30,
                 clearance: Classification::Confidential,
@@ -273,9 +280,83 @@ missing or contradicted by other sources, and does the conclusion follow? Call a
             },
         );
 
+        roles.insert(
+            "judge".into(),
+            RoleConfig {
+                name: "judge".into(),
+                model: "claude-opus-5-5".into(),
+                escalation_model: None,
+                effort: Some("high".into()),
+                max_tokens: 16_000,
+                prompt: "You are the judge of an ensemble: several analysts answered the same question independently. \
+Call ensemble_report first. It shows each member's summary and a mechanical comparison of their verified claims: \
+agreements, disagreements beyond tolerance, and findings only one member made. For every disagreement, read the \
+sources the members cited and decide which figure is right and why; check unique findings the same way. Record the \
+figures you stand behind as claims (carry a member's verified claim over with formula \"x\" and inputs {\"x\": <claim id>}), \
+then submit a synthesis that names every disagreement, how you resolved it, and where the members' approaches differed. \
+Never average conflicting figures without a reason."
+                    .into(),
+                tools: all(&[
+                    "get_task", "update_progress", "ensemble_report", "find_entity", "search_sources", "read_source",
+                    "read_table", "record_claim", "search_claims", "query_metric", "run_python", "memory_search",
+                    "ask", "escalate", "submit_for_review",
+                ]),
+                max_steps: 40,
+                clearance: Classification::Confidential,
+                claims: ClaimRule {
+                    clauses: vec![
+                        ClaimClause { state: TaskState::Ready, kinds: vec![TaskKind::Synthesis] },
+                        ClaimClause { state: TaskState::ChangesNeeded, kinds: vec![TaskKind::Synthesis] },
+                    ],
+                    require_checks: false,
+                },
+                uses_sandbox: true,
+            },
+        );
+
+        roles.insert(
+            "red_team".into(),
+            RoleConfig {
+                name: "red_team".into(),
+                model: "claude-sonnet-5-5".into(),
+                escalation_model: Some("claude-opus-5-5".into()),
+                effort: Some("high".into()),
+                max_tokens: 16_000,
+                prompt: "You are the red team. Your task names a thesis, a position proposal or an analysis about to be relied on. \
+Build the strongest honest case against it: find the sources that contradict it (filings, transcripts, competitors' \
+disclosures, the entity graph, redlines of recent filings), record each contradicting fact as a verified claim quoting \
+its source, and for a thesis attach each with add_thesis_evidence direction \"against\". You are scored on verified \
+contradicting evidence and the number of distinct sources, never on rhetoric; do not invent risks you cannot source. \
+Finish with a summary that ranks the risks by how much they would change the decision."
+                    .into(),
+                tools: all(&[
+                    "get_task", "update_progress", "find_entity", "graph_neighbors", "add_source", "search_sources",
+                    "read_source", "read_table", "record_claim", "search_claims", "query_metric", "compare_filings",
+                    "add_thesis_evidence", "edgar_lookup", "edgar_filings", "edgar_fetch_filing", "edgar_xbrl_facts",
+                    "run_python", "memory_search", "fetch_url", "ask", "escalate", "submit_for_review",
+                ]),
+                max_steps: 50,
+                clearance: Classification::Confidential,
+                claims: ClaimRule {
+                    clauses: vec![
+                        ClaimClause { state: TaskState::Ready, kinds: vec![TaskKind::RedTeam] },
+                        ClaimClause { state: TaskState::ChangesNeeded, kinds: vec![TaskKind::RedTeam] },
+                    ],
+                    require_checks: false,
+                },
+                uses_sandbox: true,
+            },
+        );
+
         Roles {
             roles,
-            dispatch_order: vec!["reviewer".into(), "manager".into(), "worker".into()],
+            dispatch_order: vec![
+                "reviewer".into(),
+                "manager".into(),
+                "judge".into(),
+                "red_team".into(),
+                "worker".into(),
+            ],
         }
     }
 }

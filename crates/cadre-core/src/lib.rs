@@ -4,18 +4,27 @@
 //! vocabulary (tasks, labels, roles, model messages) and the traits that the
 //! replaceable backends implement.
 
+pub mod backtest;
 pub mod coverage;
+pub mod embed;
+pub mod ensemble;
 pub mod evidence;
+pub mod factor;
 pub mod forecast;
 pub mod formula;
 pub mod label;
+pub mod layout;
+pub mod margin;
 pub mod mnpi;
 pub mod model;
 pub mod money;
+pub mod redline;
 pub mod risk;
 pub mod role;
 pub mod screen;
+pub mod sheet;
 pub mod task;
+pub mod transcript;
 
 pub use label::Classification;
 pub use model::{

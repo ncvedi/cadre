@@ -39,6 +39,18 @@ async fn merge_one(
     project: &Project,
     task: &Task,
 ) -> Result<std::result::Result<String, String>> {
+    merge_steps(deps, project, task, true).await
+}
+
+/// Commit, rebase onto the base branch and re-run the tests; then, when
+/// `fast_forward` is set, fast-forward the base branch. With a code host the
+/// queue stops before the fast-forward and opens a pull request instead.
+async fn merge_steps(
+    deps: &Deps,
+    project: &Project,
+    task: &Task,
+    fast_forward: bool,
+) -> Result<std::result::Result<String, String>> {
     let Some(repo) = project.repo_path.as_deref() else {
         return Ok(Ok("no repository: nothing to merge".into()));
     };
@@ -112,6 +124,11 @@ async fn merge_one(
         }
     }
 
+    if !fast_forward {
+        let sha = git(&ws, &["rev-parse", "HEAD"]).await?;
+        return Ok(Ok(sha.stdout.trim().to_string()));
+    }
+
     // 4. Fast-forward the base branch.
     let head = git(repo, &["rev-parse", "--abbrev-ref", "HEAD"]).await?;
     let out = if head.stdout.trim() == base {
@@ -153,9 +170,214 @@ async fn merge_one(
     Ok(Ok(format!("merged into {base} at {}", sha.stdout.trim())))
 }
 
+pub enum PrOutcome {
+    Waiting(String),
+    Merged(String),
+    Failed(String),
+}
+
+/// The PR description: the task, its reviewed summary and evidence.
+fn pr_body(task: &Task) -> String {
+    format!(
+        "{}\n\n**Goal**\n{}\n\n**Acceptance**\n{}\n\n**Summary (independently reviewed)**\n{}\n\n**Evidence**\n```json\n{}\n```\n\n---\nOpened by the cadre merge queue for task `{}`. Automated checks passed before review; the reviewer approved it.",
+        task.title,
+        task.goal,
+        if task.acceptance.is_empty() { "-" } else { &task.acceptance },
+        task.progress_note,
+        serde_json::to_string_pretty(&task.evidence).unwrap_or_default(),
+        task.id
+    )
+}
+
+/// One step of the pull-request merge path for a queued task.
+pub async fn pr_step(
+    deps: &Deps,
+    project: &Project,
+    task: &Task,
+    host: &dyn crate::codehost::CodeHost,
+) -> Result<PrOutcome> {
+    use crate::codehost::Checks;
+    let s = deps.store.pr_settings(project.id).await?;
+    let repo = s
+        .repo
+        .clone()
+        .ok_or_else(|| anyhow::anyhow!("pr_repo is not set for this project"))?;
+    let remote = s.remote.clone().unwrap_or_else(|| "origin".into());
+    let branch = task
+        .branch
+        .clone()
+        .unwrap_or_else(|| Workspaces::branch(task));
+    let ws = deps.workspaces.path(task);
+    let existing = deps
+        .store
+        .get_pr(task.id)
+        .await?
+        .filter(|p| p.state == "open");
+    // Bring the branch up to date (commit, rebase, test) and push it when it moved.
+    let local = git(&ws, &["rev-parse", "HEAD"])
+        .await?
+        .stdout
+        .trim()
+        .to_string();
+    let dirty = !git(&ws, &["status", "--porcelain"])
+        .await?
+        .stdout
+        .trim()
+        .is_empty();
+    if existing.is_none() || dirty || existing.as_ref().is_some_and(|p| p.head_sha != local) {
+        let sha = match merge_steps(deps, project, task, false).await? {
+            Ok(sha) => sha,
+            Err(detail) => return Ok(PrOutcome::Failed(detail)),
+        };
+        let out = git(
+            &ws,
+            &[
+                "push",
+                "-f",
+                &remote,
+                &format!("{branch}:refs/heads/{branch}"),
+            ],
+        )
+        .await?;
+        if !out.success() {
+            return Ok(PrOutcome::Failed(format!(
+                "push to {remote} failed:\n{}",
+                out.render(3000)
+            )));
+        }
+        match &existing {
+            None => {
+                let (number, url, _) = host
+                    .open(
+                        &repo,
+                        &branch,
+                        &project.base_branch,
+                        &task.title,
+                        &pr_body(task),
+                    )
+                    .await?;
+                deps.store
+                    .record_pr(
+                        task.id,
+                        project.id,
+                        host.name(),
+                        number,
+                        &url,
+                        &branch,
+                        &sha,
+                    )
+                    .await?;
+                return Ok(PrOutcome::Waiting(format!("opened {url}")));
+            }
+            Some(p) => {
+                deps.store
+                    .record_pr(
+                        task.id,
+                        project.id,
+                        host.name(),
+                        p.number,
+                        &p.url,
+                        &branch,
+                        &sha,
+                    )
+                    .await?;
+                return Ok(PrOutcome::Waiting(format!("pushed {sha} to {}", p.url)));
+            }
+        }
+    }
+    let pr = existing.expect("checked above");
+    let st = host.status(&repo, pr.number).await?;
+    let newest = st.reviews.iter().map(|r| r.id).max();
+    match st.state.as_str() {
+        "merged" => {
+            deps.store
+                .update_pr(task.id, "merged", "success", newest)
+                .await?;
+            return Ok(PrOutcome::Merged(format!(
+                "merged on {} via {}",
+                host.name(),
+                pr.url
+            )));
+        }
+        "closed" => {
+            deps.store
+                .update_pr(task.id, "closed", "pending", newest)
+                .await?;
+            return Ok(PrOutcome::Failed(format!(
+                "{} was closed without merging",
+                pr.url
+            )));
+        }
+        _ => {}
+    }
+    let fresh: Vec<_> = st
+        .reviews
+        .iter()
+        .filter(|r| r.changes_requested && r.id > pr.last_review_id.unwrap_or(0))
+        .collect();
+    if !fresh.is_empty() {
+        deps.store
+            .update_pr(task.id, "open", "pending", newest)
+            .await?;
+        let notes = fresh
+            .iter()
+            .map(|r| format!("{} requested changes:\n{}", r.author, r.body))
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        return Ok(PrOutcome::Failed(format!("Review on {}:\n{notes}", pr.url)));
+    }
+    match st.checks {
+        Checks::Failure(why) => {
+            deps.store
+                .update_pr(task.id, "open", "failure", newest)
+                .await?;
+            Ok(PrOutcome::Failed(format!("CI failed on {}: {why}", pr.url)))
+        }
+        Checks::Pending => {
+            deps.store
+                .update_pr(task.id, "open", "pending", newest)
+                .await?;
+            Ok(PrOutcome::Waiting("checks running".into()))
+        }
+        Checks::Success => {
+            let approved = st.reviews.iter().any(|r| r.approved)
+                && !st
+                    .reviews
+                    .iter()
+                    .any(|r| r.changes_requested && r.id > pr.last_review_id.unwrap_or(0));
+            deps.store
+                .update_pr(task.id, "open", "success", newest)
+                .await?;
+            if approved && s.auto_merge {
+                host.merge(&repo, pr.number).await?;
+                deps.store
+                    .update_pr(task.id, "merged", "success", newest)
+                    .await?;
+                Ok(PrOutcome::Merged(format!(
+                    "checks green and approved; merged {}",
+                    pr.url
+                )))
+            } else if approved {
+                Ok(PrOutcome::Waiting(
+                    "approved and green; waiting for a person to merge".into(),
+                ))
+            } else {
+                Ok(PrOutcome::Waiting(
+                    "checks green; waiting for review".into(),
+                ))
+            }
+        }
+    }
+}
+
 /// Merge every queued task for one project, one at a time.
 pub async fn process_merges(deps: &Deps, project_id: uuid::Uuid) -> Result<usize> {
     let project = deps.store.get_project(project_id).await?;
+    let pr = deps.store.pr_settings(project_id).await?;
+    if let Some(provider) = pr.provider.as_deref() {
+        let host = crate::codehost::host_for(provider)?;
+        return process_prs(deps, &project, host.as_ref()).await;
+    }
     let queued: Vec<Task> = deps
         .store
         .merge_queue()
@@ -182,6 +404,37 @@ pub async fn process_merges(deps: &Deps, project_id: uuid::Uuid) -> Result<usize
                     .merge_result(task.id, false, &format!("merge queue error: {e}"))
                     .await?;
             }
+        }
+    }
+    Ok(merged)
+}
+
+/// The pull-request merge path for every queued task of a project.
+pub async fn process_prs(
+    deps: &Deps,
+    project: &Project,
+    host: &dyn crate::codehost::CodeHost,
+) -> Result<usize> {
+    let queued: Vec<Task> = deps
+        .store
+        .merge_queue()
+        .await?
+        .into_iter()
+        .filter(|t| t.project_id == project.id)
+        .collect();
+    let mut merged = 0;
+    for task in queued {
+        match pr_step(deps, project, &task, host).await {
+            Ok(PrOutcome::Merged(detail)) => {
+                deps.store.merge_result(task.id, true, &detail).await?;
+                deps.workspaces.remove(project, &task).await?;
+                merged += 1;
+            }
+            Ok(PrOutcome::Failed(detail)) => {
+                deps.store.merge_result(task.id, false, &detail).await?;
+            }
+            Ok(PrOutcome::Waiting(_)) => {}
+            Err(e) => tracing::warn!(task = %task.id, error = %e, "pull request step failed"),
         }
     }
     Ok(merged)

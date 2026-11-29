@@ -267,6 +267,7 @@ impl Store {
                   AND t.classification <= $3
                   AND ($4::uuid IS NULL OR t.project_id = $4)
                   AND (NOT $5 OR t.checks_passed)
+                  AND NOT (t.state = 'escalated' AND t.spent_micros >= t.budget_micros)
                 ORDER BY (t.priority + t.dependents) DESC, t.created_at
                 LIMIT 1
                 FOR UPDATE OF t SKIP LOCKED)
@@ -1072,6 +1073,9 @@ async fn claim_batch_on(
               AND t.classification <= $3
               AND t.project_id = $4
               AND (NOT $5 OR t.checks_passed)
+              -- An escalated task whose budget is spent waits for a person: a
+              -- manager's own calls are charged to it and could never resolve it.
+              AND NOT (t.state = 'escalated' AND t.spent_micros >= t.budget_micros)
             ORDER BY (t.priority + t.dependents) DESC, t.created_at
             LIMIT $6
             FOR UPDATE OF t SKIP LOCKED),

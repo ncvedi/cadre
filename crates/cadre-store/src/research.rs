@@ -5,7 +5,7 @@
 use std::collections::HashMap;
 
 use anyhow::{anyhow, bail, Result};
-use cadre_core::evidence::{locate_quote, value_in_text};
+use cadre_core::evidence::{locate_quote, locate_quote_raw, value_in_text};
 use cadre_core::{formula, Classification};
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Serialize};
@@ -237,6 +237,12 @@ pub struct Claim {
     pub tainted: bool,
     pub author: String,
     pub created_at: DateTime<Utc>,
+    /// Character span of the quote in the original source text.
+    pub src_start: Option<i32>,
+    pub src_end: Option<i32>,
+    /// Page and layout segment (table cell, paragraph) holding the quote.
+    pub page: Option<i32>,
+    pub segment_id: Option<i64>,
 }
 
 fn claim(r: &PgRow) -> Result<Claim> {
@@ -264,6 +270,10 @@ fn claim(r: &PgRow) -> Result<Claim> {
         tainted: r.try_get("tainted")?,
         author: r.try_get("author")?,
         created_at: r.try_get("created_at")?,
+        src_start: r.try_get("src_start")?,
+        src_end: r.try_get("src_end")?,
+        page: r.try_get("page")?,
+        segment_id: r.try_get("segment_id")?,
     })
 }
 
@@ -820,6 +830,7 @@ impl Store {
     pub async fn verify_claim(&self, id: Uuid) -> Result<Claim> {
         let c = self.get_claim(id).await?;
         let mut span: Option<(usize, usize)> = None;
+        let mut raw: Option<(usize, usize)> = None;
         let mut value = c.value;
         let mut source_time: Option<DateTime<Utc>> = None;
         let verdict: std::result::Result<String, String> = if let Some(f) = &c.formula {
@@ -877,6 +888,7 @@ impl Store {
                         None => Err("the quote does not appear in the source (quote the text exactly, at least 8 characters)".into()),
                         Some(s) => {
                             span = Some(s);
+                            raw = locate_quote_raw(&src.content, quote);
                             match c.value {
                                 Some(v) if !value_in_text(v, quote) => Err(format!(
                                     "the value {v} does not appear in the quote (check units and scale)"
@@ -893,7 +905,13 @@ impl Store {
             Err(n) => ("failed", n.clone()),
         };
         let r = sqlx::query(
-            "UPDATE claims SET status = $2, verify_note = $3, value = $4, span_start = $5, span_end = $6
+            "WITH seg AS (
+                 SELECT id, page FROM source_segments
+                 WHERE source_id = $9 AND $7::int IS NOT NULL AND char_start <= $7 AND $7 < greatest(char_end, char_start + 1)
+                 ORDER BY (char_end >= $8) DESC, (kind = 'table_cell') DESC, char_end - char_start LIMIT 1)
+             UPDATE claims SET status = $2, verify_note = $3, value = $4, span_start = $5, span_end = $6,
+                    src_start = $7, src_end = $8,
+                    segment_id = (SELECT id FROM seg), page = (SELECT page FROM seg)
              WHERE id = $1 RETURNING *",
         )
         .bind(id)
@@ -902,6 +920,9 @@ impl Store {
         .bind(value)
         .bind(span.map(|s| s.0 as i32))
         .bind(span.map(|s| s.1 as i32))
+        .bind(raw.map(|s| s.0 as i32))
+        .bind(raw.map(|s| s.1 as i32))
+        .bind(c.source_id)
         .fetch_one(&self.pool)
         .await?;
         let c = claim(&r)?;

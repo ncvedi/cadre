@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }
+lopdf = { version = "0.47", default-features = false }
 anyhow.workspace = true
 async-trait.workspace = true
 chrono.workspace = true
@@ -17,3 +19,6 @@ tokio.workspace = true
 tracing.workspace = true
 url.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+tokio.workspace = true

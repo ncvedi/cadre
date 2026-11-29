@@ -9,6 +9,10 @@ name = "cadre"
 path = "src/main.rs"
 
 [dependencies]
+jsonwebtoken = { version = "10", default-features = false, features = ["use_pem", "rust_crypto"] }
+sha2 = "0.10"
+url.workspace = true
+base64 = "0.22"
 anyhow.workspace = true
 async-trait.workspace = true
 axum.workspace = true

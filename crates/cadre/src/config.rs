@@ -47,9 +47,19 @@ pub struct Overrides {
 }
 
 pub async fn connect(pool_size: u32) -> Result<Store> {
-    let store = Store::connect(&database_url(), pool_size).await?;
-    store.migrate().await?;
-    Ok(store)
+    // Migrations run on an unscoped connection; the working pool may be
+    // scoped to a pod (CADRE_POD) and a non-superuser role (CADRE_DB_ROLE).
+    let pod = std::env::var("CADRE_POD").ok().filter(|s| !s.is_empty());
+    let role = std::env::var("CADRE_DB_ROLE")
+        .ok()
+        .filter(|s| !s.is_empty());
+    if pod.is_none() && role.is_none() {
+        let store = Store::connect(&database_url(), pool_size).await?;
+        store.migrate().await?;
+        return Ok(store);
+    }
+    Store::connect(&database_url(), 1).await?.migrate().await?;
+    Store::connect_pod(&database_url(), pool_size, pod.as_deref(), role.as_deref()).await
 }
 
 pub fn model_choice(o: &Overrides) -> String {
@@ -87,6 +97,16 @@ pub async fn sandbox_provider(o: &Overrides) -> Result<Arc<dyn SandboxProvider>>
     Ok(match choice.as_str() {
         "docker" => Arc::new(DockerSandbox::from_env()),
         "local" => Arc::new(LocalSandbox),
+        "docker-pool" => {
+            let pool = Arc::new(cadre_gateway::PooledDocker::from_env());
+            let warm = pool.clone();
+            tokio::spawn(async move {
+                if let Err(e) = warm.fill().await {
+                    tracing::warn!(error = %e, "could not pre-warm the sandbox pool");
+                }
+            });
+            pool
+        }
         "auto" => {
             if docker_works().await {
                 Arc::new(DockerSandbox::from_env())

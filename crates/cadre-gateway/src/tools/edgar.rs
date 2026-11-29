@@ -322,6 +322,8 @@ struct FetchFilingIn {
     filed: Option<String>,
     #[serde(default)]
     title: Option<String>,
+    #[serde(default)]
+    form: Option<String>,
 }
 
 tool!(egress EdgarFetchFiling, "edgar_fetch_filing",
@@ -330,7 +332,8 @@ tool!(egress EdgarFetchFiling, "edgar_fetch_filing",
         "url": {"type": "string"},
         "company": {"type": "string"},
         "filed": {"type": "string", "description": "filing date YYYY-MM-DD"},
-        "title": {"type": "string"}
+        "title": {"type": "string"},
+        "form": {"type": "string", "description": "the filing's form (10-K, 10-Q, 8-K ...); enables automatic redlining against the previous filing of that form"}
     }), &["url"]),
     |cx, input| {
         let i: FetchFilingIn = parse(input)?;
@@ -343,7 +346,11 @@ tool!(egress EdgarFetchFiling, "edgar_fetch_filing",
             bail!("SEC returned HTTP {}", resp.status());
         }
         let raw = resp.text().await?;
-        let text = if raw.trim_start().starts_with('<') { html_to_text(&raw) } else { raw };
+        let doc = if raw.trim_start().starts_with('<') {
+            crate::ingest::RawDoc::Html(raw)
+        } else {
+            crate::ingest::RawDoc::LayoutText(raw)
+        };
         let entity_id = match &i.company {
             Some(c) => Some(company(cx, c).await?.2),
             None => None,
@@ -352,8 +359,12 @@ tool!(egress EdgarFetchFiling, "edgar_fetch_filing",
             Some(d) => NaiveDate::parse_from_str(d, "%Y-%m-%d").ok().and_then(|d| d.and_hms_opt(0, 0, 0)).map(|t| t.and_utc()),
             None => None,
         };
-        let title = i.title.unwrap_or_else(|| parsed.path().rsplit('/').next().unwrap_or("filing").to_string());
-        let (id, new) = cx.store.add_source(&NewSource {
+        let title = match (&i.title, &i.form) {
+            (Some(t), _) => t.clone(),
+            (None, Some(f)) => format!("{f} {}", i.filed.clone().unwrap_or_default()).trim().to_string(),
+            (None, None) => parsed.path().rsplit('/').next().unwrap_or("filing").to_string(),
+        };
+        let (id, new, parsed_doc) = crate::ingest::store_document(cx.store, cx.config.embedder.as_ref(), NewSource {
             project_id: None,
             kind: "filing".into(),
             title: title.clone(),
@@ -361,16 +372,32 @@ tool!(egress EdgarFetchFiling, "edgar_fetch_filing",
             publisher: Some("SEC EDGAR".into()),
             entity_id,
             published_at: published,
-            content: text.clone(),
+            content: String::new(),
             classification: Classification::Public,
             tainted: !cx.config.edgar_trusted,
             license: Some("public".into()),
             added_by: cx.agent.actor(),
-        }).await?;
+        }, &doc).await?;
+        let text = parsed_doc.text;
+        // A new periodic filing is redlined against the previous one of the same form.
+        let mut redline_note = String::new();
+        if new && i.form.is_some() {
+            if let Ok(Some(prev)) = cx.store.previous_filing(id).await {
+                if let Ok((rid, signal, r)) = cx.store.redline_sources(prev, id, 0.35, &cx.agent.actor()).await {
+                    redline_note = format!(
+                        "\nRedlined against the previous {} (redline {rid}): material sections {}{}.\n",
+                        i.form.as_deref().unwrap_or("filing"),
+                        if r.material.is_empty() { "none".to_string() } else { r.material.join(", ") },
+                        signal.map(|s| format!(", signal {s} raised")).unwrap_or_default()
+                    );
+                }
+            }
+        }
         let head: String = text.chars().take(3000).collect();
         let mut out = ToolOutput::ok(format!(
-            "{} source {id}: {title} ({} characters).\n\n{head}",
-            if new { "Stored" } else { "Already stored as" }, text.chars().count()
+            "{} source {id}: {title} ({} characters, {} pages, {} tables).{redline_note}\n\n{head}",
+            if new { "Stored" } else { "Already stored as" }, text.chars().count(), parsed_doc.pages,
+            parsed_doc.segments.iter().filter_map(|s| s.cell.map(|c| c.table)).max().unwrap_or(0)
         )).with_label(Classification::Public);
         if !cx.config.edgar_trusted {
             out = out.untrusted(i.url);

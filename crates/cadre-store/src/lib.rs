@@ -14,11 +14,15 @@ pub mod approvals;
 pub mod board;
 pub mod coverage;
 pub mod decisions;
+pub mod deliver;
+pub mod documents;
 pub mod events;
 pub mod institutional;
+pub mod live;
 pub mod memory;
 pub mod messages;
 pub mod metrics;
+pub mod pods;
 pub mod projects;
 pub mod research;
 mod rows;
@@ -26,6 +30,7 @@ pub mod samples;
 pub mod spawn;
 pub mod steps;
 pub mod testing;
+pub mod worm;
 
 pub use agents::AgentRow;
 pub use approvals::Approval;
@@ -35,8 +40,11 @@ pub use coverage::{
     TaskTemplate, Thesis, Trigger,
 };
 pub use decisions::{Book, Calibration, Forecast, NewForecast, PositionIn};
+pub use deliver::{ArtifactMeta, PrSettings, PullRequest};
+pub use documents::{HybridHit, MatrixCell, NewMatrixColumn, NewMatrixRow, SegmentRow};
 pub use events::{Event, EventFilter, NewEvent};
 pub use institutional::{ChainReport, Operator};
+pub use live::{BatchRequestRow, EnsembleMember, TaskOptions};
 pub use memory::MemoryEntry;
 pub use messages::{ChatMessage, OutboxEntry};
 pub use metrics::{ProjectMetrics, RoleModelCost, Series, SeriesPoint};

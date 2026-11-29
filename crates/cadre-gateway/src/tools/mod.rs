@@ -57,7 +57,10 @@ macro_rules! tool {
 pub mod builtin;
 pub mod coverage;
 pub mod decision;
+pub mod deliverables;
+pub mod documents;
 pub mod edgar;
+pub mod live;
 pub mod research;
 
 use std::collections::BTreeMap;
@@ -159,6 +162,10 @@ pub struct ToolConfig {
     /// Treat EDGAR filing text as trusted (issuer-authored, legally liable).
     /// Set `CADRE_EDGAR_TRUSTED=0` to taint readers like web content.
     pub edgar_trusted: bool,
+    /// Embedder for hybrid retrieval (hashing by default; Voyage when configured).
+    pub embedder: Arc<dyn cadre_core::embed::Embedder>,
+    /// External policy engine (OPA, Cedar, local rules) and whether it fails closed.
+    pub policy: Option<(Arc<dyn crate::policy::PolicyEngine>, bool)>,
 }
 
 impl ToolConfig {
@@ -192,6 +199,8 @@ impl ToolConfig {
             edgar_trusted: std::env::var("CADRE_EDGAR_TRUSTED")
                 .map(|v| v != "0")
                 .unwrap_or(true),
+            embedder: crate::ingest::embedder_from_env(),
+            policy: crate::policy::from_env(),
         }
     }
 
@@ -291,6 +300,9 @@ impl ToolGateway {
             .chain(coverage::all())
             .chain(decision::all())
             .chain(edgar::all())
+            .chain(documents::all())
+            .chain(live::all())
+            .chain(deliverables::all())
         {
             g.register(t);
         }
@@ -363,6 +375,18 @@ impl ToolGateway {
                 "denied_role",
             ));
         }
+        // Point-in-time fence (backtests): no live data from outside the store.
+        if live::LIVE_DATA_TOOLS.contains(&name) || name.starts_with("mcp__") {
+            if let Some(t) = cx.store.task_options(agent.task.id).await?.as_of {
+                return Ok((
+                    ToolOutput::err(format!(
+                        "Blocked: this task is fenced at {} (a point-in-time run); {name} would read live data. Use the stored sources and query_metric.",
+                        t.date_naive()
+                    )),
+                    "denied_time_fence",
+                ));
+            }
+        }
         let mut row = cx.store.get_agent(agent.agent_id).await?;
         let screen = if tool.checks_restricted() || tool.screens_content() {
             cadre_core::Screen::new(&cx.store.restricted_terms(&agent.project).await?)
@@ -404,6 +428,58 @@ impl ToolGateway {
                         "Blocked: this action involves a name on the restricted list ({hit})."
                     )),
                     "denied_restricted",
+                ));
+            }
+        }
+        // The firm's own policy, owned and versioned outside cadre.
+        if let Some((engine, fail_closed)) = &cx.config.policy {
+            let input = json!({
+                "tool": name,
+                "args": input,
+                "external": tool.external(),
+                "high_risk": tool.high_risk(),
+                "agent": {"id": agent.agent_id, "role": agent.role.name, "label": row.max_label.max(agent.task.classification), "tainted": row.tainted, "clearance": agent.role.clearance},
+                "task": {"id": agent.task.id, "kind": agent.task.kind, "classification": agent.task.classification, "high_stakes": agent.task.high_stakes},
+                "project": {"id": agent.project.id, "name": agent.project.name},
+            });
+            let decision = engine.decide(&input).await;
+            let (allow, reason, version) = match decision {
+                Ok(d) => (d.allow, d.reason, d.version),
+                Err(e) if *fail_closed => (
+                    false,
+                    format!(
+                        "the policy engine ({}) could not be reached: {e}",
+                        engine.name()
+                    ),
+                    String::new(),
+                ),
+                Err(_) => (true, String::new(), String::new()),
+            };
+            cx.store
+                .log(
+                    NewEvent::new("policy_decision", agent.actor())
+                        .project(agent.project.id)
+                        .task(agent.task.id)
+                        .agent(agent.agent_id)
+                        .payload(json!({"tool": name, "engine": engine.name(), "allow": allow, "reason": reason, "version": version})),
+                )
+                .await?;
+            if !allow {
+                return Ok((
+                    ToolOutput::err(format!(
+                        "Blocked by firm policy{}: {}",
+                        if version.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" (version {version})")
+                        },
+                        if reason.is_empty() {
+                            "this action is not permitted"
+                        } else {
+                            &reason
+                        }
+                    )),
+                    "denied_policy",
                 ));
             }
         }

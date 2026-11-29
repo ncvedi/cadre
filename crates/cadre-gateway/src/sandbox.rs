@@ -171,6 +171,9 @@ pub struct DockerSandbox {
     pub image: String,
     pub memory: String,
     pub cpus: String,
+    /// OCI runtime: `runsc` (gVisor) or a Kata/Firecracker runtime such as
+    /// `kata-fc`, for untrusted code near MNPI. None uses Docker's default (runc).
+    pub runtime: Option<String>,
 }
 
 impl DockerSandbox {
@@ -192,6 +195,9 @@ impl DockerSandbox {
             image: std::env::var("CADRE_SANDBOX_IMAGE").unwrap_or_else(|_| "alpine:3.20".into()),
             memory: std::env::var("CADRE_SANDBOX_MEMORY").unwrap_or_else(|_| "1g".into()),
             cpus: std::env::var("CADRE_SANDBOX_CPUS").unwrap_or_else(|_| "1".into()),
+            runtime: std::env::var("CADRE_SANDBOX_RUNTIME")
+                .ok()
+                .filter(|s| !s.is_empty()),
         }
     }
 }
@@ -234,6 +240,18 @@ impl SandboxProvider for DockerSandbox {
     }
 
     async fn open(&self, workspace: &Path) -> Result<Box<dyn Sandbox>> {
+        let container = self.start_container(workspace).await?;
+        Ok(Box::new(DockerSession {
+            docker: self.docker.clone(),
+            container,
+        }))
+    }
+}
+
+impl DockerSandbox {
+    /// Start a hardened, network-less container with `workspace` mounted at
+    /// /work, and return its id.
+    pub async fn start_container(&self, workspace: &Path) -> Result<String> {
         let ws = tokio::fs::canonicalize(workspace).await?;
         // Run as the workspace's owner, not root, so files the agent writes stay
         // owned by the host user and nothing outside /work is writable.
@@ -243,34 +261,34 @@ impl SandboxProvider for DockerSandbox {
             format!("{}:{}", m.uid(), m.gid())
         };
         let mut cmd = docker_cmd(&self.docker);
-        cmd.args(["run", "--user", &user])
-            .args([
-                "-d",
-                "--rm",
-                "--network",
-                "none",
-                "--memory",
-                &self.memory,
-                "--cpus",
-                &self.cpus,
-                "--pids-limit",
-                "256",
-                "--security-opt",
-                "no-new-privileges",
-                "--cap-drop",
-                "ALL",
-                "-v",
-            ])
-            .arg(format!("{}:/work", ws.display()))
-            .args(["-w", "/work", &self.image, "sleep", "infinity"]);
+        cmd.args(["run", "--user", &user]);
+        if let Some(rt) = &self.runtime {
+            cmd.args(["--runtime", rt]);
+        }
+        cmd.args([
+            "-d",
+            "--rm",
+            "--network",
+            "none",
+            "--memory",
+            &self.memory,
+            "--cpus",
+            &self.cpus,
+            "--pids-limit",
+            "256",
+            "--security-opt",
+            "no-new-privileges",
+            "--cap-drop",
+            "ALL",
+            "-v",
+        ])
+        .arg(format!("{}:/work", ws.display()))
+        .args(["-w", "/work", &self.image, "sleep", "infinity"]);
         let out = run_with_timeout(cmd, Duration::from_secs(120)).await?;
         if !out.success() {
             bail!("docker run failed: {}", out.render(2000));
         }
-        Ok(Box::new(DockerSession {
-            docker: self.docker.clone(),
-            container: out.stdout.trim().to_string(),
-        }))
+        Ok(out.stdout.trim().to_string())
     }
 }
 
@@ -437,6 +455,245 @@ impl Workspaces {
         }
         Ok(())
     }
+}
+
+// ---------------------------------------------------------------------------
+// Warm sandbox pool
+// ---------------------------------------------------------------------------
+
+/// A pool of pre-started containers, so a session starts in milliseconds
+/// instead of paying container (or microVM) cold start. Each container has
+/// its own slot directory mounted at /work. A session copies the workspace
+/// into its slot, runs commands, and copies changes back after every command;
+/// closing it wipes the slot, kills anything still running, and returns the
+/// container to the pool. Containers are never shared between sessions while
+/// in use, and a container whose cleanup fails is destroyed, not reused.
+///
+/// `CADRE_SANDBOX=docker-pool`, `CADRE_SANDBOX_POOL=<size>` (default 4),
+/// `CADRE_SANDBOX_POOL_DIR` (default the system temp dir), plus every
+/// `DockerSandbox` setting including `CADRE_SANDBOX_RUNTIME`.
+pub struct PooledDocker {
+    pub docker: DockerSandbox,
+    pub size: usize,
+    pub root: PathBuf,
+    idle: std::sync::Arc<tokio::sync::Mutex<Vec<Slot>>>,
+    counter: std::sync::atomic::AtomicU64,
+}
+
+struct Slot {
+    container: String,
+    dir: PathBuf,
+}
+
+impl PooledDocker {
+    pub fn new(docker: DockerSandbox, size: usize, root: PathBuf) -> Self {
+        PooledDocker {
+            docker,
+            size,
+            root,
+            idle: Default::default(),
+            counter: Default::default(),
+        }
+    }
+
+    pub fn from_env() -> Self {
+        Self::new(
+            DockerSandbox::from_env(),
+            std::env::var("CADRE_SANDBOX_POOL")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(4),
+            std::env::var("CADRE_SANDBOX_POOL_DIR")
+                .map(PathBuf::from)
+                .unwrap_or_else(|_| std::env::temp_dir().join("cadre-sandbox-pool")),
+        )
+    }
+
+    async fn start_slot(&self) -> Result<Slot> {
+        let n = self
+            .counter
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = self.root.join(format!("slot-{}-{n}", std::process::id()));
+        tokio::fs::create_dir_all(&dir).await?;
+        let container = self.docker.start_container(&dir).await?;
+        Ok(Slot {
+            container,
+            dir: tokio::fs::canonicalize(&dir).await?,
+        })
+    }
+
+    /// Start containers until `size` are idle.
+    pub async fn fill(&self) -> Result<usize> {
+        let mut started = 0;
+        while self.idle.lock().await.len() < self.size {
+            let s = self.start_slot().await?;
+            self.idle.lock().await.push(s);
+            started += 1;
+        }
+        Ok(started)
+    }
+
+    pub async fn idle_count(&self) -> usize {
+        self.idle.lock().await.len()
+    }
+}
+
+#[async_trait]
+impl SandboxProvider for PooledDocker {
+    fn name(&self) -> &str {
+        "docker-pool"
+    }
+
+    async fn open(&self, workspace: &Path) -> Result<Box<dyn Sandbox>> {
+        let ws = tokio::fs::canonicalize(workspace).await?;
+        let slot = match self.idle.lock().await.pop() {
+            Some(s) => s,
+            None => self.start_slot().await?,
+        };
+        copy_tree(&ws, &slot.dir).await?;
+        Ok(Box::new(PooledSession {
+            docker: self.docker.docker.clone(),
+            slot: tokio::sync::Mutex::new(Some(slot)),
+            ws,
+            pool: self.idle.clone(),
+            size: self.size,
+        }))
+    }
+}
+
+struct PooledSession {
+    docker: String,
+    slot: tokio::sync::Mutex<Option<Slot>>,
+    ws: PathBuf,
+    pool: std::sync::Arc<tokio::sync::Mutex<Vec<Slot>>>,
+    size: usize,
+}
+
+#[async_trait]
+impl Sandbox for PooledSession {
+    async fn exec(&self, command: &str, timeout: Duration) -> Result<ExecOutput> {
+        let guard = self.slot.lock().await;
+        let slot = guard
+            .as_ref()
+            .ok_or_else(|| anyhow!("sandbox already closed"))?;
+        // The agent may have edited files through the file tools since the last command.
+        copy_tree(&self.ws, &slot.dir).await?;
+        let mut cmd = docker_cmd(&self.docker);
+        cmd.args([
+            "exec",
+            "-w",
+            "/work",
+            &slot.container,
+            "/bin/sh",
+            "-c",
+            command,
+        ]);
+        let out = run_with_timeout(cmd, timeout).await?;
+        copy_tree(&slot.dir, &self.ws).await?;
+        Ok(out)
+    }
+
+    async fn close(&self) -> Result<()> {
+        let Some(slot) = self.slot.lock().await.take() else {
+            return Ok(());
+        };
+        // Kill anything left running inside the container, then wipe the slot.
+        let mut kill = docker_cmd(&self.docker);
+        kill.args([
+            "exec",
+            &slot.container,
+            "/bin/sh",
+            "-c",
+            "kill -9 -1 2>/dev/null; true",
+        ]);
+        let killed = run_with_timeout(kill, Duration::from_secs(10))
+            .await
+            .map(|o| !o.timed_out)
+            .unwrap_or(false);
+        let wiped = clear_dir(&slot.dir).await.is_ok();
+        let mut pool = self.pool.lock().await;
+        if killed && wiped && pool.len() < self.size {
+            pool.push(slot);
+        } else {
+            drop(pool);
+            let mut rm = docker_cmd(&self.docker);
+            rm.args(["rm", "-f", &slot.container]);
+            let _ = run_with_timeout(rm, Duration::from_secs(30)).await;
+            let _ = tokio::fs::remove_dir_all(&slot.dir).await;
+        }
+        Ok(())
+    }
+}
+
+async fn clear_dir(dir: &Path) -> Result<()> {
+    let mut rd = tokio::fs::read_dir(dir).await?;
+    while let Some(e) = rd.next_entry().await? {
+        let p = e.path();
+        if e.file_type().await?.is_dir() {
+            tokio::fs::remove_dir_all(&p).await?;
+        } else {
+            tokio::fs::remove_file(&p).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Mirror `src` into `dst`: copy files whose size or modification time differ,
+/// remove what no longer exists in `src`. Symlinks are not followed or copied.
+pub async fn copy_tree(src: &Path, dst: &Path) -> Result<()> {
+    let src = src.to_path_buf();
+    let dst = dst.to_path_buf();
+    tokio::task::spawn_blocking(move || mirror(&src, &dst)).await?
+}
+
+fn mirror(src: &Path, dst: &Path) -> Result<()> {
+    std::fs::create_dir_all(dst)?;
+    let mut seen = std::collections::HashSet::new();
+    for e in std::fs::read_dir(src)? {
+        let e = e?;
+        let name = e.file_name();
+        seen.insert(name.clone());
+        let ft = e.file_type()?;
+        let (s, d) = (e.path(), dst.join(&name));
+        if ft.is_symlink() {
+            continue;
+        }
+        if ft.is_dir() {
+            if d.exists() && !d.is_dir() {
+                std::fs::remove_file(&d)?;
+            }
+            mirror(&s, &d)?;
+        } else if ft.is_file() {
+            let sm = e.metadata()?;
+            let same = std::fs::metadata(&d).ok().is_some_and(|dm| {
+                dm.is_file() && dm.len() == sm.len() && dm.modified().ok() == sm.modified().ok()
+            });
+            if !same {
+                if d.is_dir() {
+                    std::fs::remove_dir_all(&d)?;
+                }
+                std::fs::copy(&s, &d)?;
+                if let Ok(t) = sm.modified() {
+                    let _ = std::fs::File::options()
+                        .write(true)
+                        .open(&d)
+                        .and_then(|f| f.set_modified(t));
+                }
+            }
+        }
+    }
+    for e in std::fs::read_dir(dst)? {
+        let e = e?;
+        if !seen.contains(&e.file_name()) {
+            let p = e.path();
+            if e.file_type()?.is_dir() {
+                std::fs::remove_dir_all(&p)?;
+            } else {
+                std::fs::remove_file(&p)?;
+            }
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]

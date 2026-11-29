@@ -251,7 +251,7 @@ tool!(screened SubmitForReview, "submit_for_review",
                 bail!("{open} subtasks are not finished yet; call wait_for_subtasks");
             }
         }
-        if matches!(task.kind, TaskKind::Analysis | TaskKind::Document) && cx.agent.project.require_citations {
+        if matches!(task.kind, TaskKind::Analysis | TaskKind::Document | TaskKind::Synthesis | TaskKind::RedTeam) && cx.agent.project.require_citations {
             if let Some(problems) = super::research::citation_problems(cx, &i.summary).await? {
                 bail!("Not submitted: every figure in an analysis deliverable must be a verified claim.\n{problems}");
             }

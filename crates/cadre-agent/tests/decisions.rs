@@ -603,7 +603,11 @@ async fn outbox_delivery_posts_to_webhooks_and_holds_sensitive_items() {
     s.add_outbox(p.id, None, "oms", "BUY 100 MU").await.unwrap();
     let url = format!("http://{addr}/hook");
     let delivery = cadre_agent::delivery::Delivery::new(
-        [("*".to_string(), url)].into(),
+        [(
+            "*".to_string(),
+            cadre_agent::delivery::Route::Webhook { url },
+        )]
+        .into(),
         Classification::Confidential,
     );
     let (ok, failed) = delivery.run_once(&s).await.unwrap();

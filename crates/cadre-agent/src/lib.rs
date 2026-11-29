@@ -6,11 +6,18 @@
 //! reviewed code, and expires approvals. Agents do the planning and the work.
 
 pub mod approvals;
+pub mod backtest;
+pub mod batches;
 pub mod brief;
+pub mod codehost;
 pub mod delivery;
 pub mod orchestrator;
+pub mod pollers;
+pub mod recon;
+pub mod riskpack;
 pub mod runtime;
 pub mod verify;
+pub mod worm;
 
 use std::sync::Arc;
 use std::time::Duration;

@@ -171,6 +171,8 @@ struct Session<'a> {
     budget_warned: bool,
     /// A person's routing choice for this role and task kind (model_routes).
     routed_model: Option<String>,
+    /// A model fixed for this task (ensemble members), which nothing overrides.
+    forced_model: Option<String>,
 }
 
 impl<'a> Session<'a> {
@@ -210,6 +212,9 @@ impl<'a> Session<'a> {
     /// person's calibration-based route for this role and task kind, else the
     /// role's default.
     fn model_for_task(&self) -> String {
+        if let Some(m) = &self.forced_model {
+            return m.clone();
+        }
         let t = self.task();
         match &self.role.escalation_model {
             Some(m) if t.attempts >= 3 || t.review_rounds >= 2 => m.clone(),
@@ -572,7 +577,16 @@ async fn run_agent_inner(
             .model_route(role_name, task.kind.as_str())
             .await
             .unwrap_or(None),
+        forced_model: deps
+            .store
+            .task_options(task.id)
+            .await
+            .ok()
+            .and_then(|o| o.model),
     };
+    if let Some(m) = &session.forced_model {
+        deps.store.set_agent_model(agent_id, m).await?;
+    }
     if fresh {
         let brief = task_brief(&deps.store, &session.role, &project, &task).await?;
         deps.store

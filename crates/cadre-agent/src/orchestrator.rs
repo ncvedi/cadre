@@ -51,6 +51,13 @@ pub struct Orchestrator {
     pub started_total: std::sync::atomic::AtomicU64,
     delivery: Option<crate::delivery::Delivery>,
     delivering: std::sync::atomic::AtomicBool,
+    pollers: Option<crate::pollers::Pollers>,
+    polling: std::sync::atomic::AtomicBool,
+    last_poll: Mutex<Option<std::time::Instant>>,
+    batches: std::sync::Arc<dyn cadre_gateway::model::batch::BatchProvider>,
+    batching: std::sync::atomic::AtomicBool,
+    worm: Option<crate::worm::Exporter>,
+    exporting: std::sync::atomic::AtomicBool,
     ticks: std::sync::atomic::AtomicU64,
     /// Woken by Postgres notifications (board changes, new metric points).
     wake: tokio::sync::Notify,
@@ -76,6 +83,13 @@ impl Orchestrator {
             started_total: Default::default(),
             delivery: crate::delivery::Delivery::from_env(),
             delivering: Default::default(),
+            pollers: crate::pollers::Pollers::from_env(),
+            polling: Default::default(),
+            last_poll: Mutex::new(None),
+            batches: crate::batches::provider_from_env(),
+            batching: Default::default(),
+            worm: crate::worm::Exporter::from_env(),
+            exporting: Default::default(),
             ticks: Default::default(),
             wake: tokio::sync::Notify::new(),
         })
@@ -236,6 +250,92 @@ impl Orchestrator {
             if let Err(e) = store.seal_events(2.0, 5000, sink.as_deref()).await {
                 tracing::warn!(error = %e, "audit sealing failed");
             }
+            // Ship sealed batches to write-once storage (S3 Object Lock, GCS lock, directory).
+            if let Some(x) = self.worm.clone() {
+                if !self
+                    .exporting
+                    .swap(true, std::sync::atomic::Ordering::AcqRel)
+                {
+                    let me = self.clone();
+                    tokio::spawn(async move {
+                        if let Err(e) = x.export_pending(&me.deps.store).await {
+                            tracing::warn!(error = %e, "WORM export failed");
+                        }
+                        me.exporting
+                            .store(false, std::sync::atomic::Ordering::Release);
+                    });
+                }
+            }
+        }
+
+        // Data pollers (EDGAR, prices) on their own interval, serving process only.
+        if self.scope.is_none() {
+            if let Some(p) = self.pollers.clone() {
+                let due = {
+                    let mut last = self.last_poll.lock().await;
+                    let due = last.is_none_or(|t| t.elapsed() >= p.every);
+                    if due {
+                        *last = Some(std::time::Instant::now());
+                    }
+                    due
+                };
+                if due && !self.polling.swap(true, std::sync::atomic::Ordering::AcqRel) {
+                    let me = self.clone();
+                    tokio::spawn(async move {
+                        let r = p
+                            .run_once(&me.deps.store, me.deps.tool_config.embedder.as_ref())
+                            .await;
+                        if !r.errors.is_empty() {
+                            tracing::warn!(errors = ?r.errors, "poller errors");
+                        }
+                        me.polling
+                            .store(false, std::sync::atomic::Ordering::Release);
+                    });
+                }
+            }
+        }
+
+        // Red team: open runs for high-stakes targets and score finished ones.
+        // Like schedules, only the unscoped (serving) orchestrator does this.
+        if self.scope.is_none() && n.is_multiple_of(20) {
+            let min = std::env::var("CADRE_RED_TEAM_MIN_CONFIDENCE")
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(0.7);
+            if std::env::var("CADRE_RED_TEAM")
+                .map(|v| v != "0")
+                .unwrap_or(true)
+            {
+                if let Err(e) = store.spawn_red_teams(min).await {
+                    tracing::warn!(error = %e, "red-team spawn failed");
+                }
+            }
+            if let Err(e) = store.score_red_teams().await {
+                tracing::warn!(error = %e, "red-team scoring failed");
+            }
+        }
+
+        // Message batches advance in the background (serving orchestrator only).
+        if self.scope.is_none()
+            && n.is_multiple_of(10)
+            && !self
+                .batching
+                .swap(true, std::sync::atomic::Ordering::AcqRel)
+        {
+            let me = self.clone();
+            tokio::spawn(async move {
+                if let Err(e) = crate::batches::advance(
+                    &me.deps.store,
+                    me.batches.as_ref(),
+                    me.deps.models.prices(),
+                )
+                .await
+                {
+                    tracing::warn!(error = %e, "batch advance failed");
+                }
+                me.batching
+                    .store(false, std::sync::atomic::Ordering::Release);
+            });
         }
 
         // Outbox delivery runs in the background, one pass at a time.
@@ -318,6 +418,11 @@ impl Orchestrator {
         let store = &self.deps.store;
         let s = &self.deps.settings;
         let mut started = 0;
+        // A pod-scoped orchestrator also honours its pod's fair-share cap.
+        let mut pod_free: Option<i64> = match store.current_pod().await? {
+            Some(p) => store.pod_free_slots(&p).await?,
+            None => None,
+        };
         let projects = store.list_projects().await?;
         for project in projects
             .into_iter()
@@ -338,6 +443,10 @@ impl Orchestrator {
                         (project.max_agents.max(0) as usize).saturating_sub(in_project);
                     by_project.min(s.global_max_agents.saturating_sub(running.len()))
                 };
+                let free = match pod_free {
+                    Some(p) => free.min(p.max(0) as usize),
+                    None => free,
+                };
                 if free == 0 {
                     break;
                 }
@@ -357,6 +466,9 @@ impl Orchestrator {
                     .await?;
                 if tasks.is_empty() {
                     continue;
+                }
+                if let Some(p) = pod_free.as_mut() {
+                    *p -= tasks.len() as i64;
                 }
                 let agents: Vec<(Uuid, Uuid, cadre_core::Classification)> = tasks
                     .iter()

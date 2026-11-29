@@ -1,0 +1,5 @@
+[
+  {"name": "market", "command": "python3", "args": ["examples/mcp/market_data.py"], "label": "public", "untrusted": false, "external": false},
+  {"name": "warehouse", "command": "python3", "args": ["examples/mcp/warehouse.py"], "label": "confidential", "untrusted": false, "external": false},
+  {"name": "pb", "command": "python3", "args": ["examples/mcp/prime_broker.py"], "label": "confidential", "untrusted": false, "external": false}
+]

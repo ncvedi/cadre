@@ -1,0 +1,8 @@
+{
+  "version": "2026-11-29",
+  "rules": [
+    {"effect": "allow", "tools": ["post_external_message"], "roles": ["manager"]},
+    {"effect": "deny", "tools": ["post_external_message"], "label_at_least": "confidential", "reason": "Confidential material may not leave the firm"},
+    {"effect": "deny", "tools": ["mcp__warehouse__*"], "args_contain": {"sql": ["salary", "payroll", "compensation"]}, "reason": "HR tables are off limits to research agents"}
+  ]
+}

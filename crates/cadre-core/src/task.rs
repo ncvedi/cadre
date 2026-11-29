@@ -77,6 +77,10 @@ pub enum TaskKind {
     Document,
     /// Anything with side effects outside the platform.
     Action,
+    /// Reconciles the answers of an ensemble's members (claimed by the judge role).
+    Synthesis,
+    /// Builds the case against a thesis, proposal or analysis (claimed by the red_team role).
+    RedTeam,
 }
 
 str_enum!(TaskKind {
@@ -86,6 +90,8 @@ str_enum!(TaskKind {
     Analysis => "analysis",
     Document => "document",
     Action => "action",
+    Synthesis => "synthesis",
+    RedTeam => "red_team",
 });
 
 impl TaskKind {

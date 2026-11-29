@@ -1,12 +1,20 @@
 //! `cadre`: run the platform (`cadre serve`), and operate it from the terminal.
 
 mod api;
+mod api_deliver;
+mod api_docs;
+mod api_live;
 mod config;
+mod deliver_cli;
 mod demo;
+mod docs_cli;
+mod enterprise_cli;
 mod eval;
+mod live_cli;
 mod loadtest;
 mod ops;
 mod server;
+mod sso;
 
 use std::time::Duration;
 
@@ -109,6 +117,21 @@ enum Cmd {
         #[arg(long)]
         concept: Vec<String>,
     },
+    /// Document intelligence: ingest, hybrid search, redlines, research matrices.
+    #[command(subcommand)]
+    Docs(docs_cli::DocCmd),
+    /// Live data and harness engineering: pollers, ensembles, red team, batches, backtests, taxonomy, A/B compare.
+    #[command(subcommand)]
+    Live(live_cli::LiveCmd),
+    /// Deliverables and book operations: workbooks, memos, what-if, factor risk, margin, recon, PR settings.
+    #[command(subcommand)]
+    Deliver(deliver_cli::DeliverCmd),
+    /// Pods: separate teams on one cluster, isolated by row-level security.
+    #[command(subcommand)]
+    Pod(enterprise_cli::PodCmd),
+    /// Export the sealed audit chain to write-once storage (S3 Object Lock, GCS, directory).
+    #[command(subcommand)]
+    Worm(enterprise_cli::WormCmd),
 }
 
 #[derive(Subcommand)]
@@ -319,6 +342,11 @@ async fn main() -> Result<()> {
         Cmd::Risk { book } => ops::risk_pack(book).await?,
         Cmd::Calibration { project } => ops::calibration(project).await?,
         Cmd::EdgarBackfill { tickers, concept } => ops::edgar_backfill(tickers, concept).await?,
+        Cmd::Docs(c) => docs_cli::run(c).await?,
+        Cmd::Live(c) => live_cli::run(c).await?,
+        Cmd::Deliver(c) => deliver_cli::run(c).await?,
+        Cmd::Pod(c) => enterprise_cli::pod(c).await?,
+        Cmd::Worm(c) => enterprise_cli::worm(c).await?,
     }
     Ok(())
 }

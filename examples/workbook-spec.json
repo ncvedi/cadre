@@ -1,0 +1,17 @@
+{
+  "name": "acme_margin_model",
+  "sheets": [
+    {
+      "name": "Model",
+      "cells": {
+        "A1": "Revenue (USDm)", "B1": {"claim": "<verified revenue claim id>"},
+        "A2": "Gross profit (USDm)", "B2": {"claim": "<verified gross profit claim id>"},
+        "A3": "Gross margin", "B3": "=B2/B1",
+        "A4": "Tax rate", "B4": {"value": 0.21, "input": true, "note": "US statutory rate"},
+        "A5": "After-tax gross profit", "B5": "=B2*(1-B4)"
+      },
+      "widths": {"A": 30, "B": 16}
+    }
+  ],
+  "outputs": ["Model!B3", "Model!B5"]
+}

@@ -1,0 +1,15 @@
+{
+  "name": "AI capex comps",
+  "description": "Quarterly capex and data center revenue across hyperscaler suppliers",
+  "rows": [
+    {"label": "Nvidia", "entity": "NVDA"},
+    {"label": "Micron", "entity": "MU"},
+    {"label": "Broadcom", "entity": "AVGO"}
+  ],
+  "columns": [
+    {"question": "Data center revenue last quarter", "metric": "datacenter_revenue", "unit": "USDm"},
+    {"question": "Capital expenditures last quarter", "metric": "capex", "unit": "USDm"},
+    {"question": "Gross margin last quarter", "metric": "gross_margin", "unit": "ratio"}
+  ],
+  "budget_usd_per_cell": 0.5
+}

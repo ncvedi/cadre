@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    # pgvector/pgvector adds the vector extension for hybrid search (HNSW);
+    # plain postgres images work too, with exact vector search instead.
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: cadre
       POSTGRES_PASSWORD: cadre

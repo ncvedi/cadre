@@ -51,6 +51,11 @@ pub(crate) async fn entity_ref(cx: &ToolCx<'_>, r: Option<&str>) -> Result<Optio
     }
 }
 
+/// The task's point-in-time fence, if it runs as of a past date (backtests).
+pub(crate) async fn fence(cx: &ToolCx<'_>) -> Result<Option<DateTime<Utc>>> {
+    Ok(cx.store.task_options(cx.agent.task.id).await?.as_of)
+}
+
 async fn agent_label(cx: &ToolCx<'_>) -> Result<(Classification, bool)> {
     let row = cx.store.get_agent(cx.agent.agent_id).await?;
     Ok((row.max_label.max(cx.agent.task.classification), row.tainted))
@@ -222,6 +227,8 @@ struct AddSourceIn {
     published_at: Option<String>,
     #[serde(default)]
     classification: Option<Classification>,
+    #[serde(default)]
+    format: Option<String>,
 }
 
 tool!(screened AddSource, "add_source",
@@ -234,7 +241,8 @@ tool!(screened AddSource, "add_source",
         "publisher": {"type": "string"},
         "entity": {"type": "string", "description": "entity id, ticker or name the document is about"},
         "published_at": {"type": "string", "description": "YYYY-MM-DD or RFC 3339"},
-        "classification": {"type": "string", "enum": ["public", "internal", "confidential", "restricted"]}
+        "classification": {"type": "string", "enum": ["public", "internal", "confidential", "restricted"]},
+        "format": {"type": "string", "enum": ["auto", "text", "html", "layout_text", "transcript"], "description": "how to parse content: html keeps tables as cells; layout_text is form-feed separated pages; transcript attributes speaker turns. Default auto."}
     }), &["kind", "title", "content"]),
     |cx, input| {
         let i: AddSourceIn = parse(input)?;
@@ -250,7 +258,9 @@ tool!(screened AddSource, "add_source",
                 .payload(json!({"title": i.title, "reason": reason}))).await?;
         }
         let entity_id = entity_ref(cx, i.entity.as_deref()).await?;
-        let (id, new) = cx.store.add_source(&NewSource {
+        let fmt = i.format.clone().or_else(|| (i.kind == "transcript" || i.kind == "expert_call").then(|| "transcript".to_string()));
+        let raw = crate::ingest::RawDoc::from_parts(fmt.as_deref(), Some(i.content.clone()), None)?;
+        let (id, new, doc) = crate::ingest::store_document(cx.store, cx.config.embedder.as_ref(), NewSource {
             project_id: Some(cx.agent.project.id),
             kind: i.kind.clone(),
             title: i.title.clone(),
@@ -264,8 +274,13 @@ tool!(screened AddSource, "add_source",
             tainted: tainted || i.kind == "web",
             license: None,
             added_by: cx.agent.actor(),
-        }).await?;
-        let mut msg = format!("{} source {id} (labeled {classification}).", if new { "Stored" } else { "Already stored as" });
+        }, &raw).await?;
+        let tables = doc.segments.iter().filter_map(|s| s.cell.map(|c| c.table)).max().unwrap_or(0);
+        let mut msg = format!("{} source {id} (labeled {classification}; {} pages, {} segments, {tables} tables).",
+            if new { "Stored" } else { "Already stored as" }, doc.pages, doc.segments.len());
+        if raw.format() != "text" {
+            msg.push_str(" The stored text is the parsed document: quote from read_source, not from your input.");
+        }
         if let Some(reason) = detected {
             msg.push_str(&format!(" Flagged as possible MNPI ({reason}): labeled restricted and walled off."));
         }
@@ -283,23 +298,39 @@ struct SearchSourcesIn {
 }
 
 tool!(SearchSources, "search_sources",
-    "Full-text search over stored documents (this project's and firm-wide filings). Returns ids and matching snippets; read_source for the full text.",
+    "Hybrid search over stored documents (this project's and firm-wide filings): full-text ranking fused with embedding similarity, so conceptual queries also find differently worded passages. Returns ids, how each matched, and snippets; read_source for the full text (offset jumps to the matching passage).",
     obj(json!({"query": {"type": "string"}, "entity": {"type": "string"}, "limit": {"type": "integer"}}), &["query"]),
     |cx, input| {
         let i: SearchSourcesIn = parse(input)?;
         let entity = entity_ref(cx, i.entity.as_deref()).await?;
-        let hits = cx.store.search_sources(cx.agent.project.id, &i.query, cx.agent.role.clearance, entity, i.limit.unwrap_or(8).min(25)).await?;
+        let limit = i.limit.unwrap_or(8).min(25);
+        let e = cx.config.embedder.as_ref();
+        let qvec = crate::ingest::embed_query(e, &i.query).await?;
+        let mut hits = cx.store.hybrid_search_sources(cx.agent.project.id, &i.query, e.model(), &qvec, cx.agent.role.clearance, entity, if fence(cx).await?.is_some() { 100 } else { limit }).await?;
+        if let Some(f) = fence(cx).await? {
+            hits.retain(|h| h.published_at.is_some_and(|p| p <= f));
+            hits.truncate(limit as usize);
+        }
         if hits.is_empty() {
             return Ok(ToolOutput::ok("No matching sources."));
         }
         let label = hits.iter().map(|h| h.classification).max().unwrap_or(Classification::Public);
         let tainted = hits.iter().any(|h| h.tainted);
-        let text = hits.iter().map(|h| format!(
-            "- {} [{}] id={} published={}\n  {}",
-            h.title, h.kind, h.id,
-            h.published_at.map(|t| t.date_naive().to_string()).unwrap_or_else(|| "-".into()),
-            h.snippet.replace('\n', " ")
-        )).collect::<Vec<_>>().join("\n");
+        let text = hits.iter().map(|h| {
+            let how = match (h.fts_rank, h.vector_rank) {
+                (Some(_), Some(_)) => "keyword+semantic".to_string(),
+                (Some(_), None) => "keyword".to_string(),
+                (None, Some(_)) => format!("semantic {:.2}", h.similarity.unwrap_or(0.0)),
+                _ => "-".to_string(),
+            };
+            let at = h.char_start.map(|a| format!(" offset={a}")).unwrap_or_default();
+            format!(
+                "- {} [{}] id={} published={} match={how}{at}\n  {}",
+                h.title, h.kind, h.id,
+                h.published_at.map(|t| t.date_naive().to_string()).unwrap_or_else(|| "-".into()),
+                h.snippet.replace('\n', " ")
+            )
+        }).collect::<Vec<_>>().join("\n");
         let mut out = ToolOutput::ok(text).with_label(label);
         if tainted {
             out = out.untrusted("stored source from an untrusted origin");
@@ -325,6 +356,11 @@ tool!(ReadSource, "read_source",
         let s = cx.store.get_source(i.id).await?;
         if s.classification > cx.agent.role.clearance {
             bail!("source {} is above your clearance", i.id);
+        }
+        if let Some(f) = fence(cx).await? {
+            if s.published_at.is_none_or(|p| p > f) {
+                bail!("source {} was not public as of {} (this task is fenced at that date)", i.id, f.date_naive());
+            }
         }
         if let Some(p) = s.project_id {
             if p != cx.agent.project.id {
@@ -382,6 +418,11 @@ tool!(screened RecordClaim, "record_claim",
             let s = cx.store.get_source(sid).await.map_err(|_| anyhow!("source {sid} does not exist"))?;
             if s.classification > cx.agent.role.clearance {
                 bail!("source {sid} is above your clearance");
+            }
+            if let Some(f) = fence(cx).await? {
+                if s.published_at.is_none_or(|p| p > f) {
+                    bail!("source {sid} was not public as of {} (this task is fenced at that date)", f.date_naive());
+                }
             }
             classification = classification.max(s.classification);
         }
@@ -451,7 +492,10 @@ tool!(QueryMetric, "query_metric",
     |cx, input| {
         let i: MetricIn = parse(input)?;
         let entity = entity_ref(cx, i.entity.as_deref()).await?;
-        let as_of = parse_time(i.as_of.as_deref())?;
+        let mut as_of = parse_time(i.as_of.as_deref())?;
+        if let Some(f) = fence(cx).await? {
+            as_of = Some(as_of.map_or(f, |a| a.min(f)));
+        }
         let pts = cx.store.metric_series(entity, &i.metric, as_of, cx.agent.role.clearance, i.limit.unwrap_or(20)).await?;
         if pts.is_empty() {
             return Ok(ToolOutput::ok("No points."));

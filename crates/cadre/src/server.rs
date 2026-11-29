@@ -29,6 +29,7 @@ const UI: &str = include_str!("ui.html");
 pub(crate) struct App {
     pub(crate) deps: Arc<Deps>,
     pub(crate) orch: Arc<Orchestrator>,
+    pub(crate) sso: Arc<crate::sso::Sso>,
 }
 
 pub(crate) type St = State<Arc<App>>;
@@ -101,6 +102,10 @@ pub(crate) fn allowed(role: &str, method: &axum::http::Method, path: &str) -> bo
     if role == "admin" || method == axum::http::Method::GET {
         return true;
     }
+    // A what-if simulation changes nothing.
+    if path.ends_with("/whatif") && !role.is_empty() {
+        return true;
+    }
     let compliance_only = ["/restricted", "/wall-crossings", "/samples/"];
     let pm_and_compliance = ["/status"];
     let pm_only = [
@@ -150,6 +155,53 @@ async fn auth(State(app): St, mut req: Request, next: Next) -> Response {
         return next.run(req).await;
     }
     let deny = |code: StatusCode, msg: &str| (code, Json(json!({"error": msg}))).into_response();
+    // Short-lived session tokens issued after SSO sign-in.
+    let bearer = req
+        .headers()
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(str::to_string);
+    if let Some(tok) = bearer
+        .as_deref()
+        .filter(|t| t.matches('.').count() == 2 && app.sso.tokens_enabled())
+    {
+        let claims = match app.sso.verify(tok, "access") {
+            Ok(c) => c,
+            Err(_) => {
+                return deny(
+                    StatusCode::UNAUTHORIZED,
+                    "the session has expired or is invalid; sign in again",
+                )
+            }
+        };
+        // An operator record of the same name, if any, supplies the id used for
+        // wall crossings; a disabled one stays locked out.
+        let op = app
+            .deps
+            .store
+            .list_operators()
+            .await
+            .ok()
+            .and_then(|ops| ops.into_iter().find(|o| o.name == claims.sub));
+        if op.as_ref().is_some_and(|o| !o.active) {
+            return deny(StatusCode::FORBIDDEN, "this account is disabled in cadre");
+        }
+        if !allowed(&claims.role, req.method(), &path) {
+            return deny(
+                StatusCode::FORBIDDEN,
+                &format!("forbidden: the {} role may not do this", claims.role),
+            );
+        }
+        set_header(&mut req, "x-cadre-user", &claims.sub);
+        set_header(&mut req, "x-cadre-role", &claims.role);
+        set_header(&mut req, "x-cadre-clearance", claims.clearance.as_str());
+        if let Some(o) = op {
+            set_header(&mut req, "x-cadre-operator", &o.id.to_string());
+        }
+        set_header(&mut req, "x-cadre-auth", "sso");
+        return next.run(req).await;
+    }
     match app.deps.store.operators_exist().await {
         Ok(true) => {
             let token = req
@@ -231,6 +283,19 @@ pub(crate) async fn clearance(app: &App, h: &HeaderMap, project: Option<Uuid>) -
 }
 
 async fn auth_status(State(app): St, h: HeaderMap) -> R<Value> {
+    if let Some(tok) = h
+        .get("authorization")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .filter(|t| t.matches('.').count() == 2)
+    {
+        if let Ok(c) = app.sso.verify(tok, "access") {
+            return Ok(Json(json!({
+                "auth_required": true, "mode": "sso", "sso": true, "authenticated": true,
+                "operator": {"name": c.sub, "role": c.role, "clearance": c.clearance}, "expires_at": c.exp,
+            })));
+        }
+    }
     if app.deps.store.operators_exist().await? {
         let token = h
             .get("authorization")
@@ -243,12 +308,14 @@ async fn auth_status(State(app): St, h: HeaderMap) -> R<Value> {
         return Ok(Json(json!({
             "auth_required": true,
             "mode": "operators",
+            "sso": app.sso.enabled(),
             "authenticated": op.is_some(),
             "operator": op.as_ref().map(|o| json!({"name": o.name, "role": o.role, "clearance": o.clearance})),
         })));
     }
     let (auth_required, authenticated) = check_token(&h);
     Ok(Json(json!({
+        "sso": app.sso.enabled(),
         "auth_required": auth_required,
         "mode": if auth_required { "shared_token" } else { "none" },
         "authenticated": authenticated,
@@ -294,6 +361,10 @@ pub(crate) fn router(app: Arc<App>) -> Router {
         .route("/api/agents/{id}/stop", post(stop_agent))
         .route("/api/agents/{id}/steps", get(agent_steps))
         .merge(crate::api::routes())
+        .merge(crate::api_docs::routes())
+        .merge(crate::api_live::routes())
+        .merge(crate::api_deliver::routes())
+        .merge(crate::sso::routes())
         .layer(middleware::from_fn_with_state(app.clone(), auth))
         .with_state(app)
 }
@@ -306,6 +377,7 @@ pub async fn serve(bind: &str) -> Result<()> {
     let app = Arc::new(App {
         deps: deps.clone(),
         orch,
+        sso: Arc::new(crate::sso::Sso::from_env()),
     });
 
     let router = router(app);
@@ -814,7 +886,11 @@ mod http_tests {
             settings: Settings::default(),
         });
         let orch = Orchestrator::scoped(deps.clone(), []);
-        let app = Arc::new(App { deps, orch });
+        let app = Arc::new(App {
+            deps,
+            orch,
+            sso: Arc::new(crate::sso::Sso::new(None, None)),
+        });
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });

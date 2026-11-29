@@ -665,7 +665,7 @@ async fn book_risk(State(app): St, h: HeaderMap, Path(name): Path<String>) -> R<
     let scenarios = app.deps.store.scenarios().await?;
     let r = risk::report(&positions, book.nav, &settings, &scenarios);
     Ok(Json(
-        json!({"book": book, "report": r, "text": cadre_gateway::tools::decision::render_report(&name, &r)}),
+        json!({"book": book, "report": r, "positions": positions, "text": cadre_gateway::tools::decision::render_report(&name, &r)}),
     ))
 }
 

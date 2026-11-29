@@ -2,6 +2,7 @@
 //! with backoff, failover, budget enforcement before every call, and metering.
 
 pub mod anthropic;
+pub mod batch;
 pub mod mock;
 pub mod platforms;
 

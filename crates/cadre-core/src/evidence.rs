@@ -46,7 +46,9 @@ pub fn numbers(text: &str) -> Vec<FoundNumber> {
             i += 1;
             continue;
         }
-        if i > 0 && (cs[i - 1].is_alphabetic() || cs[i - 1] == '_') {
+        // Also digits inside a path, URL or hash ("deliverables/1234abcd.md", "#42").
+        if i > 0 && (cs[i - 1].is_alphabetic() || matches!(cs[i - 1], '_' | '/' | '\\' | '#' | '='))
+        {
             while i < cs.len() && (cs[i].is_alphanumeric() || cs[i] == '.') {
                 i += 1;
             }
@@ -97,6 +99,14 @@ pub fn numbers(text: &str) -> Vec<FoundNumber> {
                 k += 1;
             }
             let glued: String = cs[glued_start..k].iter().collect::<String>().to_lowercase();
+            // A scale letter followed by more of the same token ("52b0c9de", a
+            // hex id) is an identifier, not a figure.
+            if !glued.is_empty() && k < cs.len() && (cs[k].is_ascii_digit() || cs[k] == '_') {
+                while i < cs.len() && (cs[i].is_alphanumeric() || cs[i] == '_') {
+                    i += 1;
+                }
+                continue;
+            }
             if !glued.is_empty() {
                 match scale_word(&glued) {
                     Some(s) => scale = s,
@@ -206,6 +216,49 @@ pub fn locate_quote(source: &str, quote: &str) -> Option<(usize, usize)> {
     })
 }
 
+/// Find a quote in a source and return its character span in the *original*
+/// source text (for highlighting), using the same normalisation as
+/// [`locate_quote`].
+pub fn locate_quote_raw(source: &str, quote: &str) -> Option<(usize, usize)> {
+    let q = normalize(quote);
+    if q.chars().count() < 8 {
+        return None;
+    }
+    // Normalise the source while remembering, for each output char, the
+    // original char index it came from.
+    let mut out = String::with_capacity(source.len());
+    let mut map: Vec<usize> = Vec::with_capacity(source.len());
+    let mut space = false;
+    for (i, c) in source.chars().enumerate() {
+        let c = match c {
+            '\u{2018}' | '\u{2019}' | '\u{201B}' => '\'',
+            '\u{201C}' | '\u{201D}' => '"',
+            '\u{2013}' | '\u{2014}' | '\u{2212}' => '-',
+            '\u{00A0}' => ' ',
+            c => c,
+        };
+        if c.is_whitespace() {
+            if !space && !out.is_empty() {
+                out.push(' ');
+                map.push(i);
+            }
+            space = true;
+        } else {
+            for l in c.to_lowercase() {
+                out.push(l);
+                map.push(i);
+            }
+            space = false;
+        }
+    }
+    let b = out.find(&q)?;
+    let start = out[..b].chars().count();
+    let len = q.chars().count();
+    let first = *map.get(start)?;
+    let last = *map.get(start + len - 1)?;
+    Some((first, last + 1))
+}
+
 /// Numbers in a deliverable's text that no claim value supports. Years,
 /// ordinals and small counts (below 10, without a unit) are ignored, as are
 /// numbers that only identify things (H100, Q3, 10-K).
@@ -263,6 +316,35 @@ fn scale_name(s: f64) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn identifiers_are_not_figures() {
+        for t in [
+            "Wrote deliverables/52b0c9de.md",
+            "Wrote deliverables/12345678.md",
+            "see #42 and id=7731",
+            "hash 9m3k2q1z",
+        ] {
+            assert!(
+                uncited_numbers(t, &[]).is_empty(),
+                "{t}: {:?}",
+                uncited_numbers(t, &[])
+            );
+        }
+        assert_eq!(
+            uncited_numbers("Revenue was $3.5bn and margin 52%.", &[]).len(),
+            2
+        );
+    }
+
+    #[test]
+    fn raw_quote_span_maps_to_original_text() {
+        let src = "Header\n\nRevenue   was  $1,250\u{a0}MILLION for the year.";
+        let (a, b) = locate_quote_raw(src, "revenue was $1,250 million").unwrap();
+        let got: String = src.chars().skip(a).take(b - a).collect();
+        assert_eq!(got, "Revenue   was  $1,250\u{a0}MILLION");
+        assert!(locate_quote_raw(src, "not in there at all").is_none());
+    }
 
     #[test]
     fn extracts_numbers_with_scales_and_signs() {

@@ -5,7 +5,14 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+lettre = { version = "0.11", default-features = false, features = ["builder", "smtp-transport", "tokio1", "tokio1-rustls-tls", "hostname"] }
+hmac = "0.12"
+base64 = "0.22"
+url.workspace = true
+sha2 = "0.10"
 anyhow.workspace = true
+async-trait.workspace = true
+chrono.workspace = true
 cadre-core.workspace = true
 cadre-gateway.workspace = true
 cadre-store.workspace = true
@@ -18,6 +25,7 @@ tracing.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+zip = { version = "2", default-features = false, features = ["deflate"] }
 axum.workspace = true
 chrono.workspace = true
 sqlx.workspace = true
