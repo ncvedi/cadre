@@ -1,41 +1,18 @@
 'use strict';
 
-/* Sticky nav scrim on scroll */
-const nav = document.getElementById('nav');
-window.addEventListener('scroll', () => {
-  nav.classList.toggle('scrolled', window.scrollY > 24);
-}, { passive: true });
-
-/* Subtle cycling institutional directive in hero */
-const PROMPTS = [
-  'Verify Q3 HBM gross margin from EDGAR 10-Q filings and evaluate Arcadia kill criteria.',
-  'Run delta-gamma-vega stress pack on the AI power book and compute margin-call drawdown.',
-  'Screen Halvorsen Devices across tickers and subsidiaries; quarantine tainted web reads.',
-];
-let pIdx = 0;
-const pEl = document.getElementById('heroPrompt');
-setInterval(() => {
-  pIdx = (pIdx + 1) % PROMPTS.length;
-  pEl.style.opacity = '0';
-  setTimeout(() => {
-    pEl.textContent = PROMPTS[pIdx];
-    pEl.style.opacity = '1';
-  }, 280);
-}, 5200);
-
-/* Control Room screenshot switcher */
+/* 1. Control Room Plate Switcher */
 const SHOTS = {
   overview: {
     route: '127.0.0.1:7878/#/overview',
-    caption: 'Real-time spend vs. budget cap, reviewer precision, and emergency kill switch.',
+    caption: '<strong>Plate 01 — Command Deck:</strong> Live spend vs. budget cap, reviewer spot-check precision, prompt-cache hit rate, and emergency kill switch.',
   },
   board: {
     route: '127.0.0.1:7878/#/board',
-    caption: 'Goal → Workstream → Subtask hierarchy with classification badges and nested spend.',
+    caption: '<strong>Plate 02 — Hierarchy Board:</strong> Goal → Workstream → Subtask decomposition with classification labels and atomic nested spend rollups.',
   },
   compliance: {
     route: '127.0.0.1:7878/#/compliance',
-    caption: 'Restricted-entity list, approved outbox ledger, and monotonic clearance/taint matrix.',
+    caption: '<strong>Plate 03 — Information Barriers:</strong> Restricted-entity screening list, approved external outbox ledger, and monotonic clearance/taint posture.',
   },
 };
 
@@ -50,71 +27,86 @@ document.querySelectorAll('[data-shot]').forEach(btn => {
       img.classList.toggle('active', img.dataset.shotImg === k);
     });
     document.getElementById('shotRoute').textContent = SHOTS[k].route;
-    document.getElementById('shotCaption').textContent = SHOTS[k].caption;
+    document.getElementById('shotCaption').innerHTML = SHOTS[k].caption;
   });
 });
 
-/* Mechanical Claim Verification Interactive Card */
+/* 2. Mechanical Verification Gate Simulator */
 const VCASES = {
   verified: {
-    leftLabel: 'EDGAR 10-Q + Derived Claim',
-    code: `"Data center revenue rose to <span class="q">$2,140 million</span> in Q3; cost of revenue was <span class="q">$684.8 million</span>."
+    leftK: 'EDGAR 10-Q + Derived Claim',
+    leftMeta: 'Worker 43f2 · CONFIDENTIAL',
+    code: `<span class="dim">// Stored source src_9f21 (10-Q excerpt)</span>
+"Data center revenue rose to <span class="q">$2,140 million</span> in Q3; cost of revenue was <span class="q">$684.8 million</span>."
 
+<span class="dim">// Derived claim registered via record_claim</span>
 metric:  dc_gross_margin
 formula: (rev - cogs) / rev * 100
+inputs:  { rev: clm_a1, cogs: clm_a2 }
 value:   68.0%`,
     checks: [
-      { ok: true, title: 'Quote matched in stored source', detail: 'src_9f21 · $2.14B == $2,140M' },
-      { ok: true, title: 'Formula recomputed in Rust', detail: '(2140 - 684.8) / 2140 = 68.00%' },
+      { ok: true, title: 'Quote substring located in stored source', detail: 'src_9f21 bytes 1482..1568 · whitespace-normalized exact match' },
+      { ok: true, title: 'Unit & scale normalization matched', detail: '$2.14B == $2,140 million (Δ = 0.00% ≤ 0.5% tolerance)' },
+      { ok: true, title: 'Derived formula recomputed in Rust', detail: '(2140.0 - 684.8) / 2140.0 * 100 = 68.00% == 68.0%' },
     ],
     ok: true,
-    verdict: 'PASS · Dispatched to Opus Reviewer · SHA-256 #4192',
+    verdict: 'PASS · Dispatched to Opus Reviewer · SHA-256 event #4192 sealed',
   },
   uncited: {
-    leftLabel: 'Deliverable Scan · submit_for_review',
-    code: `Data center revenue reached $2.14B (clm_a1) with gross margin of 68.0% (clm_a3).
+    leftK: 'submit_for_review · Deliverable Scan',
+    leftMeta: 'Worker 8c10 · CONFIDENTIAL',
+    code: `<span class="dim">// Deliverable markdown submitted by worker</span>
+# Arcadia Semiconductor — Q3 Flash Note
 
-Management guided HBM4 wafer starts up <span class="bad">42% YoY</span> next quarter.`,
+Data center revenue reached <span class="q">$2.14B</span> (clm_a1) with gross margin of <span class="q">68.0%</span> (clm_a3).
+Management guided HBM4 wafer starts up <span class="bad">42% YoY</span> next quarter.
+
+<span class="dim">// Citation gate scans every prose figure before review</span>`,
     checks: [
-      { ok: true, title: 'Verified claims valid (2/2)', detail: 'clm_a1 and clm_a3 verified' },
-      { ok: false, title: 'Uncited figure detected', detail: 'uncited_numbers() flagged "42%"' },
+      { ok: true, title: 'Verified claims checked (2/2)', detail: 'clm_a1 ($2.14B) and clm_a3 (68.0%) valid' },
+      { ok: false, title: 'Uncited figure detected in prose', detail: 'evidence::uncited_numbers() flagged "42%" — no claim_id' },
+      { ok: false, title: 'Blocked before reviewer dispatch', detail: '0 Opus tokens spent; returned to worker to cite or retract' },
     ],
     ok: false,
-    verdict: 'BLOCKED · Returned to worker · 0 reviewer tokens spent',
+    verdict: 'REJECTED (citation_gate) · Offending token "42%" returned to worker',
   },
   restricted: {
-    leftLabel: 'Gateway Intercept · post_external_message',
-    code: `session: Worker 19ab · tainted=true
-screen:  ["Halvorsen Devices", "HLVR", "Halvorsen Photonics"]
+    leftK: 'Gateway Intercept · post_external_message',
+    leftMeta: 'Worker 19ab · TAINTED',
+    code: `<span class="dim">// Session read untrusted web page (agent.tainted = true)</span>
+<span class="dim">// Restricted entity expanded: Halvorsen Devices → HLVR, Halvorsen Photonics</span>
 
-body: "Channel check summary on <span class="bad">HLVR</span>..."`,
+tool:        post_external_message
+destination: pm-digest@firm.example
+body:        "Channel check summary on <span class="bad">HLVR</span> from <span class="bad">Halvorsen Photonics</span>..."`,
     checks: [
-      { ok: false, title: 'Restricted ticker matched', detail: 'screen.rs: HLVR → Halvorsen Devices' },
-      { ok: false, title: 'Tainted egress lockout', detail: 'External send hard-denied in code' },
+      { ok: false, title: 'Restricted ticker & subsidiary matched', detail: 'screen.rs matched "HLVR" + "Halvorsen Photonics" → Halvorsen Devices' },
+      { ok: false, title: 'Quarantined-reader taint egress lockout', detail: 'agent.tainted == true → external sends denied even for approval' },
+      { ok: true, title: 'Compliance alert sealed at RESTRICTED', detail: 'restricted_blocked appended to SHA-256 hash chain' },
     ],
     ok: false,
-    verdict: 'DENIED · Audited at RESTRICTED label · 0 egress',
+    verdict: 'DENIED_RESTRICTED + DENIED_TAINTED · Zero egress · Compliance alerted',
   },
 };
 
-function renderVerif(key) {
-  const c = VCASES[key];
-  document.getElementById('verifBox').innerHTML = `
-    <div>
-      <div class="v-label">${c.leftLabel}</div>
-      <div class="v-code">${c.code}</div>
+function renderGate(k) {
+  const c = VCASES[k];
+  document.getElementById('gateBody').innerHTML = `
+    <div class="gate-pane">
+      <div class="gk"><span>${c.leftK}</span><span>${c.leftMeta}</span></div>
+      <div class="gcode">${c.code}</div>
     </div>
-    <div>
-      <div class="v-label">Rust Gateway Trace · 0 LLM Calls</div>
-      <div class="v-checks">
+    <div class="gate-pane">
+      <div class="gk"><span>Deterministic Rust Gateway Trace</span><span>0 LLM Calls</span></div>
+      <div class="glist">
         ${c.checks.map(ch => `
-          <div class="v-item">
-            <strong><span class="${ch.ok ? 'mark-ok' : 'mark-no'}">${ch.ok ? '✓' : '×'}</span>${ch.title}</strong>
+          <div class="gitem">
+            <strong><span class="${ch.ok ? 'mok' : 'mno'}">${ch.ok ? '✓' : '×'}</span>${ch.title}</strong>
             <span>${ch.detail}</span>
           </div>
         `).join('')}
-        <div class="v-verdict ${c.ok ? '' : 'fail'}">${c.verdict}</div>
       </div>
+      <div class="gverdict ${c.ok ? '' : 'fail'}">${c.verdict}</div>
     </div>
   `;
 }
@@ -122,30 +114,30 @@ function renderVerif(key) {
 document.querySelectorAll('[data-vcase]').forEach(btn => {
   btn.addEventListener('click', () => {
     document.querySelectorAll('[data-vcase]').forEach(b => b.classList.toggle('active', b === btn));
-    renderVerif(btn.dataset.vcase);
+    renderGate(btn.dataset.vcase);
   });
 });
-renderVerif('verified');
+renderGate('verified');
 
-/* Architecture Explorer */
+/* 3. Architecture Explorer */
 const LAYERS = {
   control: {
     k: '01 · Control Plane',
-    title: 'Control Room, API & CLI',
-    desc: 'One Rust binary serves the embedded Control Room UI, JSON API, Prometheus metrics, operator RBAC, morning change digest (cadre brief), eval runner, and load tester.',
+    title: 'Control Room, HTTP API & CLI',
+    desc: 'A single Rust binary serves the zero-build Control Room UI, JSON API, Prometheus /metrics, operator RBAC, morning change digest (cadre brief), eval runner, and multi-thousand-agent load tester.',
     pts: [
-      'Per-person SHA-256 tokens with viewer, analyst, pm, compliance, and admin roles',
+      'Per-person SHA-256 bearer tokens with viewer, analyst, pm, compliance, and admin roles',
       'Command Deck, Hierarchy Board, Research, Risk, Compliance, and Durable Step Replay views',
-      'Instant project kill switch and audited budget/cap updates',
+      'Instant emergency kill switch and audited budget/cap limit adjustments',
     ],
     files: ['crates/cadre/src/server.rs', 'crates/cadre/src/api.rs', 'crates/cadre/src/ops.rs', 'crates/cadre/src/ui.html'],
   },
   board: {
     k: '02 · Durable State',
     title: 'Task Board, World Model & Audit Chain',
-    desc: 'Postgres holds every task, claim lease, nested budget, bitemporal metric, entity graph edge, thesis, forecast, and cryptographically sealed audit event.',
+    desc: 'Postgres holds every task, claim lease, recursive nested budget, bitemporal metric, entity graph edge, thesis, forecast, and cryptographically sealed audit record.',
     pts: [
-      'Atomic FOR UPDATE SKIP LOCKED claims with LISTEN/NOTIFY fast dispatch',
+      'Atomic FOR UPDATE SKIP LOCKED batched claims with LISTEN/NOTIFY instant dispatch',
       'Cross-process project agent caps enforced transactionally in SQL',
       'Append-only events trigger, SHA-256 hash chain, and local WORM export sink',
     ],
@@ -157,7 +149,7 @@ const LAYERS = {
     desc: 'Deterministic Rust schedules agents inside caps, reaps expired leases, runs pre-review test suites, serializes git merges, evaluates kill criteria, and delivers approved webhooks.',
     pts: [
       'Every model turn and tool result checkpoints before advancing for idempotent crash replay',
-      'Structured context handoffs at ~150k tokens from spec + handoff note + memory',
+      'Clean context handoffs at ~150k tokens from structured summary + spec + memory',
       'Serialized rebase-and-test merge queue onto base branch for code tasks',
     ],
     files: ['crates/cadre-agent/src/orchestrator.rs', 'crates/cadre-agent/src/runtime.rs', 'crates/cadre-agent/src/verify.rs', 'crates/cadre-agent/src/delivery.rs'],
@@ -165,7 +157,7 @@ const LAYERS = {
   gateway: {
     k: '04 · Security Perimeter',
     title: 'Model, Tool & Sandbox Gateways',
-    desc: 'Every model call, tool invocation, EDGAR fetch, MCP request, and sandboxed script passes through typed Rust gateways that enforce policy and micro-dollar metering.',
+    desc: 'Every model call, tool invocation, EDGAR fetch, MCP request, and sandboxed script traverses typed Rust gateways enforcing policy and exact token metering.',
     pts: [
       'Anthropic Messages API, Amazon Bedrock, and Google Vertex AI behind ModelProvider',
       'Native SEC EDGAR filings + XBRL loader, sandboxed run_python, and stdio MCP client',
@@ -174,27 +166,27 @@ const LAYERS = {
     files: ['crates/cadre-gateway/src/model/platforms.rs', 'crates/cadre-gateway/src/tools/edgar.rs', 'crates/cadre-gateway/src/tools/research.rs', 'crates/cadre-gateway/src/sandbox.rs'],
   },
   core: {
-    k: '05 · Deterministic Core',
+    k: '05 · Pure Domain Core',
     title: 'Verification, Screening & Risk Core',
-    desc: 'Pure, model-free Rust logic verifying quotes and formulas, screening restricted entities and MNPI, scoring forecasts, and computing portfolio stress packs.',
+    desc: 'Model-free Rust algorithms verifying quotes and formulas, screening restricted entities and MNPI language, scoring forecasts, and computing portfolio stress packs.',
     pts: [
       'Scale- and unit-aware quote matcher plus deterministic formula expression evaluator',
       'Token-boundary restricted screener (tickers, CUSIP/ISIN, subsidiaries) and MNPI flags',
-      'Leverage, ADV liquidity, margin-call drawdown, and delta-gamma-vega options scenarios',
+      'Leverage, ADV exit liquidity, margin-call drawdown, and delta-gamma-vega scenarios',
     ],
     files: ['crates/cadre-core/src/evidence.rs', 'crates/cadre-core/src/formula.rs', 'crates/cadre-core/src/screen.rs', 'crates/cadre-core/src/risk.rs'],
   },
 };
 
-function renderLayer(key) {
-  const l = LAYERS[key];
-  document.getElementById('archPanel').innerHTML = `
-    <div class="arch-panel-k">${l.k}</div>
+function renderLayer(k) {
+  const l = LAYERS[k];
+  document.getElementById('archCard').innerHTML = `
+    <div class="arch-k">${l.k}</div>
     <h3>${l.title}</h3>
     <p>${l.desc}</p>
-    <ul class="arch-pts">${l.pts.map(p => `<li><span>${p}</span></li>`).join('')}</ul>
-    <div class="arch-links">
-      ${l.files.map(f => `<a class="src-link" href="https://github.com/ncvedi/cadre/blob/main/${f}" target="_blank" rel="noopener">${f}</a>`).join('')}
+    <ul class="arch-ul">${l.pts.map(p => `<li><span>${p}</span></li>`).join('')}</ul>
+    <div class="arch-files">
+      ${l.files.map(f => `<a class="fchip" href="https://github.com/ncvedi/cadre/blob/main/${f}" target="_blank" rel="noopener">${f}</a>`).join('')}
     </div>
   `;
 }
@@ -207,7 +199,7 @@ document.querySelectorAll('[data-layer]').forEach(btn => {
 });
 renderLayer('control');
 
-/* Quickstart snippets */
+/* 4. Quickstart Snippets */
 const SNIPPETS = {
   local: {
     raw: `git clone https://github.com/ncvedi/cadre && cd cadre
@@ -217,18 +209,18 @@ cargo build --release
 # Run end-to-end verified swarm with mock model (0 tokens)
 ./target/release/cadre demo
 
-# Start Control Room and seed theses, supply graph, metrics, and a book
+# Launch Control Room and seed theses, supply graph, metrics, and a book
 ./target/release/cadre serve &
 ./examples/research-showcase.sh http://127.0.0.1:7878`,
-    html: `<span class="c"># Start Postgres 16 and build the single Rust binary</span>
+    html: `<span class="c"># 1. Start Postgres 16 and build the single Rust binary</span>
 git clone https://github.com/ncvedi/cadre && cd cadre
 docker compose up -d
 cargo build --release
 
-<span class="c"># Run end-to-end verified swarm with mock model (0 tokens)</span>
+<span class="c"># 2. Run an end-to-end verified swarm with the mock model (0 tokens)</span>
 ./target/release/cadre demo
 
-<span class="c"># Start Control Room and seed theses, supply graph, metrics, and a book</span>
+<span class="c"># 3. Launch Control Room and seed theses, supply graph, metrics, and a book</span>
 ./target/release/cadre serve &amp;
 ./examples/research-showcase.sh <span class="s">http://127.0.0.1:7878</span>`,
   },
@@ -279,7 +271,7 @@ cadre audit verify`,
 let activeTerm = 'local';
 function renderTerm(k) {
   activeTerm = k;
-  document.getElementById('qsPre').innerHTML = SNIPPETS[k].html;
+  document.getElementById('tpre').innerHTML = SNIPPETS[k].html;
 }
 document.querySelectorAll('[data-term]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -289,7 +281,7 @@ document.querySelectorAll('[data-term]').forEach(btn => {
 });
 renderTerm('local');
 
-document.getElementById('qsCopy').addEventListener('click', async e => {
+document.getElementById('tcopy').addEventListener('click', async e => {
   const btn = e.currentTarget;
   const text = SNIPPETS[activeTerm].raw;
   let ok = false;
@@ -302,7 +294,7 @@ document.getElementById('qsCopy').addEventListener('click', async e => {
     } catch (_) {}
   }
   if (ok) {
-    btn.textContent = 'Copied';
+    btn.textContent = 'Copied ✓';
     btn.classList.add('copied');
     clearTimeout(btn._t);
     btn._t = setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 1800);
