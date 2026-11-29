@@ -3,48 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>cadre — The Operating System for Governed AI Research Desks</title>
-<meta name="description" content="Self-hosted Rust orchestration platform for persistent Claude agent swarms: mechanical claim verification, bitemporal metrics, thesis kill-criteria, portfolio risk, and code-enforced MNPI barriers.">
-<meta property="og:title" content="cadre — Governed AI Research OS">
-<meta property="og:description" content="Self-hosted Rust orchestration platform for persistent multi-agent departments built for regulated investment firms.">
+<title>cadre — Institutional Intelligence for Governed Agent Desks</title>
+<meta name="description" content="Self-hosted Rust orchestration platform for regulated investment desks: mechanical claim verification, bitemporal metrics, thesis kill-criteria, portfolio risk, and code-enforced MNPI barriers.">
+<meta property="og:title" content="cadre — Institutional Intelligence">
+<meta property="og:description" content="Self-hosted Rust agent orchestration for regulated investment firms. Every number verified in code.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://illyria.app/cadre/">
 <meta property="og:image" content="https://illyria.app/cadre/screenshots/overview.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<div class="bg-grid" aria-hidden="true"></div>
-<div class="bg-glow" aria-hidden="true"></div>
 
-<header class="nav">
-  <div class="wrap nav-in">
+<header class="nav" id="nav">
+  <div class="nav-in">
     <a class="brand" href="#">
-      <svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="7" fill="#131a28" stroke="rgba(255,255,255,0.16)"/>
-        <rect x="6.5" y="7.5" width="19" height="3.2" rx="1.4" fill="#d4a853"/>
-        <rect x="6.5" y="14.4" width="13.5" height="3.2" rx="1.4" fill="#5b8cff"/>
-        <rect x="6.5" y="21.3" width="17" height="3.2" rx="1.4" fill="#2ec486"/>
+      <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="2" y="3" width="20" height="3.2" rx="0.8" fill="#F4F1EB"/>
+        <rect x="2" y="10.4" width="13.5" height="3.2" rx="0.8" fill="#A5AFC0"/>
+        <rect x="2" y="17.8" width="17.5" height="3.2" rx="0.8" fill="#F4F1EB"/>
       </svg>
-      <span>cadre</span>
-      <span class="brand-badge">MIT</span>
+      <span>Cadre</span>
     </a>
     <nav class="nav-links" aria-label="Primary">
-      <a href="#verification">Verification</a>
-      <a href="#capabilities">Capabilities</a>
+      <a href="#platform">Platform</a>
+      <a href="#workflows">Workflows</a>
       <a href="#architecture">Architecture</a>
-      <a href="#compare">Why Cadre</a>
+      <a href="#security">Security</a>
       <a href="./docs/">Docs</a>
     </nav>
-    <div class="nav-cta">
-      <a class="btn sm ghost hide-xs" href="https://github.com/ncvedi/cadre" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
-        GitHub
-      </a>
-      <a class="btn sm primary" href="./docs/">Read Docs →</a>
+    <div class="nav-right">
+      <a class="nav-text-link" href="https://github.com/ncvedi/cadre" target="_blank" rel="noopener">GitHub</a>
+      <a class="btn btn-light btn-sm" href="./docs/">Read docs</a>
     </div>
   </div>
 </header>
@@ -52,313 +45,371 @@
 <main>
   <!-- HERO -->
   <section class="hero">
-    <div class="wrap">
-      <div class="hero-pill">
-        <span class="dot"></span>
-        <span>Self-hosted Rust + Postgres</span>
-        <span>·</span>
-        <strong>82 tests passing</strong>
-      </div>
-      <h1>The operating system for <span class="accent">governed AI research desks.</span></h1>
+    <div class="hero-art" aria-hidden="true">
+      <img src="./assets/sculpture.jpg" alt="">
+    </div>
+
+    <div class="hero-prompt" aria-live="polite">
+      <span class="hero-prompt-dot"></span>
+      <span class="hero-prompt-text" id="heroPrompt">Verify Q3 HBM gross margin from EDGAR 10-Q filings and evaluate Arcadia kill criteria.</span>
+    </div>
+
+    <div class="hero-lockup">
+      <h1 class="hero-title">Institutional Intelligence</h1>
       <p class="hero-sub">
-        Run persistent swarms of Claude agents that keep a source-verified model of the world, watch filings and theses continuously, and enforce MNPI barriers, budgets, and audit chains in Rust — never in prompts.
+        Self-hosted Rust agent orchestration for regulated investment desks. Source-verified claims, bitemporal metrics, and code-enforced MNPI barriers.
       </p>
-      <div class="hero-actions">
-        <a class="btn primary" href="#quickstart">Deploy in 60 seconds →</a>
-        <a class="btn" href="./docs/">Explore Documentation</a>
-        <a class="btn" href="https://github.com/ncvedi/cadre" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/></svg>
-          Star on GitHub
-        </a>
-      </div>
-      <div class="cmd-bar">
-        <span class="prompt">$</span>
-        <code id="heroCmd">git clone https://github.com/ncvedi/cadre && cd cadre && docker compose up -d && cargo run --release -- serve</code>
-        <button class="copy-mini" data-copy-target="heroCmd">Copy</button>
-      </div>
-
-      <!-- Interactive Control Room Showcase -->
-      <div class="showcase">
-        <div class="showcase-tabs" role="tablist" aria-label="Control Room views">
-          <button class="stab active" role="tab" aria-selected="true" data-shot="overview">
-            <span class="sdot"></span> Command Deck
-          </button>
-          <button class="stab" role="tab" aria-selected="false" data-shot="board">
-            <span class="sdot"></span> Hierarchy Board
-          </button>
-          <button class="stab" role="tab" aria-selected="false" data-shot="compliance">
-            <span class="sdot"></span> Information Barriers
-          </button>
-        </div>
-
-        <div class="browser-frame">
-          <div class="browser-chrome">
-            <div class="dots"><i></i><i></i><i></i></div>
-            <div class="browser-url" id="shotUrl">127.0.0.1:7878/#/overview</div>
-            <div class="browser-tag">LIVE CONTROL ROOM</div>
-          </div>
-          <div class="browser-stage">
-            <img class="active" data-shot-img="overview" src="./screenshots/overview.png" alt="Cadre Control Room Command Deck showing real-time spend vs budget cap, accepted tasks, cache hit rate, throughput charts, and task pipeline">
-            <img data-shot-img="board" src="./screenshots/board-tree.png" alt="Cadre Task Board Tree Table showing Goal to Subtask hierarchy, CONFIDENTIAL badges, and nested budget meters">
-            <img data-shot-img="compliance" src="./screenshots/compliance.png" alt="Cadre Compliance and Information Barriers view showing restricted-entity list, approved outbox, and session clearance and taint matrix">
-          </div>
-          <div class="showcase-caption">
-            <span id="shotCaption"><strong>Command Deck:</strong> Live spend vs. cap, reviewer precision, prompt-cache hit rate, emergency kill switch, and pending human decisions.</span>
-            <span class="mono" style="font-size:11.5px;color:var(--text-3)">Zero-build embedded UI · Dark &amp; Light themes</span>
-          </div>
-        </div>
+      <div class="hero-cta">
+        <a class="btn btn-cobalt" href="#quickstart">Deploy Cadre</a>
+        <a class="btn btn-outline" href="https://github.com/ncvedi/cadre" target="_blank" rel="noopener">View source</a>
       </div>
     </div>
   </section>
 
-  <!-- METRICS STRIP -->
-  <section class="metrics" aria-label="Key platform invariants">
+  <!-- ASYMMETRIC BENTO -->
+  <section class="sec" id="platform">
     <div class="wrap">
-      <div class="metric-grid">
-        <div class="metric">
-          <div class="metric-val num">5,000<span class="unit"> agents</span></div>
-          <div class="metric-lbl">Load-tested Postgres dispatch</div>
-          <div class="metric-sub">517 calls/s · FOR UPDATE SKIP LOCKED</div>
-        </div>
-        <div class="metric">
-          <div class="metric-val num">100<span class="unit">%</span></div>
-          <div class="metric-lbl">Mechanical figure verification</div>
-          <div class="metric-sub">Quotes &amp; formulas checked in Rust code</div>
-        </div>
-        <div class="metric">
-          <div class="metric-val num">0<span class="unit"> prompt walls</span></div>
-          <div class="metric-lbl">Policy enforced in gateways</div>
-          <div class="metric-sub">Taint, MNPI labels, restricted lists, budgets</div>
-        </div>
-        <div class="metric">
-          <div class="metric-val num">SHA-256</div>
-          <div class="metric-lbl">Hash-chained WORM audit log</div>
-          <div class="metric-sub">Append-only PG trigger + write-once sink</div>
-        </div>
-      </div>
-    </div>
-  </section>
+      <h2 class="display-center">Your firm’s research at work</h2>
 
-  <!-- INTERACTIVE VERIFICATION DEMO -->
-  <section class="sec" id="verification">
-    <div class="wrap">
-      <div class="sec-head">
-        <div class="eyebrow">Deterministic Trust Layer</div>
-        <h2>Every number is checked in Rust before a reviewer spends a single token.</h2>
-        <p>
-          Prompting an LLM to "double-check its math" fails silently. Cadre refuses analysis deliverables at the gateway unless every reported figure traces to a stored source quote or recomputes deterministically from verified claims.
-        </p>
-      </div>
-
-      <div class="verif-shell">
-        <div class="verif-bar">
-          <div class="verif-tabs" role="tablist">
-            <button class="vtab active" data-vcase="verified"><span class="vbadge ok">PASS</span> 10-Q Quote &amp; Formula</button>
-            <button class="vtab" data-vcase="uncited"><span class="vbadge no">BLOCKED</span> Uncited Figure</button>
-            <button class="vtab" data-vcase="restricted"><span class="vbadge no">DENIED</span> Restricted Entity &amp; Taint</button>
+      <div class="bento-stack">
+        <!-- Row 1: 64% Obsidian / 36% Cool Slate -->
+        <div class="bento-row-1">
+          <div class="bcard bcard-obsidian">
+            <div class="bcard-head">
+              <div>
+                <h3 class="bcard-title">Control Room</h3>
+                <p class="bcard-sub">Live spend ceilings, task hierarchies, and durable step replay.</p>
+              </div>
+              <div class="shot-nav" role="tablist" aria-label="Control Room views">
+                <button class="shot-btn active" role="tab" aria-selected="true" data-shot="overview">Overview</button>
+                <button class="shot-btn" role="tab" aria-selected="false" data-shot="board">Board</button>
+                <button class="shot-btn" role="tab" aria-selected="false" data-shot="compliance">Barriers</button>
+              </div>
+            </div>
+            <div class="shot-stage">
+              <img class="active" data-shot-img="overview" src="./screenshots/overview.png" alt="Cadre Control Room Overview showing live spend vs cap, accepted tasks, cache hit rate, and pipeline">
+              <img data-shot-img="board" src="./screenshots/board-tree.png" alt="Cadre Task Board Hierarchy Tree Table showing Goal to Subtask decomposition and nested budgets">
+              <img data-shot-img="compliance" src="./screenshots/compliance.png" alt="Cadre Information Barriers view showing restricted-entity screening, outbox, and clearance matrix">
+            </div>
+            <div class="shot-meta">
+              <span id="shotCaption">Real-time spend vs. budget cap, reviewer precision, and emergency kill switch.</span>
+              <span class="mono" id="shotRoute">127.0.0.1:7878/#/overview</span>
+            </div>
           </div>
-          <span class="mono" style="font-size:11.5px;color:var(--text-3)">cadre-core::evidence · cadre-gateway::tools</span>
+
+          <div class="bcard bcard-slate">
+            <div class="bcard-head" style="margin-bottom:18px">
+              <div>
+                <h3 class="bcard-title">Governed across the entire desk</h3>
+                <p class="bcard-sub">Turn autonomous agent runs into auditable institutional coverage.</p>
+              </div>
+            </div>
+            <div class="stack-mock">
+              <div class="ghost-row fade"><span>Factor Backtest Suite</span><span class="mono">6 agents</span></div>
+              <div class="ghost-row"><span>Daily Risk &amp; Margin Pack</span><span class="mono">06:00 EST</span></div>
+              <div class="focus-card">
+                <h4>Q4 Memory &amp; Storage Coverage</h4>
+                <p>Ten post-earnings models refreshed against 10-Q XBRL facts, independently reviewed on Opus with restricted-entity screening active.</p>
+                <div class="focus-foot">
+                  <span class="cobalt-pill">Verified</span>
+                  <span class="mono">14 tasks · 2 restricted</span>
+                </div>
+              </div>
+              <div class="ghost-row"><span>Arcadia HBM Kill-Criterion Review</span><span class="mono">Priority 1</span></div>
+              <div class="ghost-row fade"><span>13D / 13G Proposal Screening</span><span class="mono">Awaiting PM</span></div>
+            </div>
+          </div>
         </div>
-        <div class="verif-body" id="verifBody">
-          <!-- Populated dynamically by app.js -->
+
+        <!-- Row 2: 38% Warm Espresso / 62% Deep Slate-Blue -->
+        <div class="bento-row-2">
+          <div class="bcard bcard-espresso">
+            <div class="bcard-head">
+              <div>
+                <h3 class="bcard-title">Bitemporal world model</h3>
+                <p class="bcard-sub">Point-in-time metrics and supply-chain graphs with zero look-ahead bias.</p>
+              </div>
+            </div>
+            <div class="world-table">
+              <div class="wrow">
+                <span class="wk">SEC EDGAR &amp; XBRL</span>
+                <span class="wm">edgar_xbrl_facts</span>
+                <span class="wv">as_of exact</span>
+              </div>
+              <div class="wrow">
+                <span class="wk">Supply-Chain Graph</span>
+                <span class="wm">graph_neighbors</span>
+                <span class="wv">typed edges</span>
+              </div>
+              <div class="wrow">
+                <span class="wk">Thesis Kill Criteria</span>
+                <span class="wm">hbm_price_yoy &lt; 0</span>
+                <span class="wv">auto-breach</span>
+              </div>
+              <div class="wrow">
+                <span class="wk">Forecast Calibration</span>
+                <span class="wm">make_forecast</span>
+                <span class="wv">Brier + p10/p90</span>
+              </div>
+              <div class="wrow">
+                <span class="wk">Portfolio Stress Pack</span>
+                <span class="wm">risk_report</span>
+                <span class="wv">ΔΓν + margin</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bcard bcard-steel">
+            <div class="bcard-head">
+              <div>
+                <h3 class="bcard-title">Mechanical claim verification</h3>
+                <p class="bcard-sub">Every number matched to its source quote and recomputed in Rust.</p>
+              </div>
+              <div class="vswitch" role="tablist" aria-label="Verification scenarios">
+                <button class="vbtn active" data-vcase="verified">Verified</button>
+                <button class="vbtn" data-vcase="uncited">Uncited</button>
+                <button class="vbtn" data-vcase="restricted">Restricted</button>
+              </div>
+            </div>
+            <div class="verif-box" id="verifBox">
+              <!-- Populated by app.js -->
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- CAPABILITIES BENTO -->
-  <section class="sec" id="capabilities">
+  <!-- EDITORIAL STATS -->
+  <section class="sec sec-tight">
     <div class="wrap">
-      <div class="sec-head">
-        <div class="eyebrow">Research OS Primitives</div>
-        <h2>Everything an institutional desk needs. Nothing you have to trust a prompt to do.</h2>
-        <p>
-          Six tightly integrated subsystems backed by Postgres transactions — from SEC XBRL ingestion to portfolio stress scenarios and hash-chained compliance records.
-        </p>
+      <h2 class="display-left">High finance, without blind spots</h2>
+      <div class="stats-grid">
+        <div class="stat-cell">
+          <div class="stat-num num">5,000</div>
+          <div class="stat-label">Concurrent agents load-tested</div>
+          <div class="stat-detail">517 calls/s via Postgres SKIP LOCKED</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num num">100%</div>
+          <div class="stat-label">Mechanically checked figures</div>
+          <div class="stat-detail">Quotes and formulas verified before review</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num num">82</div>
+          <div class="stat-label">Postgres integration tests</div>
+          <div class="stat-detail">Claims, risk, taint, wall crossings, merge queue</div>
+        </div>
+        <div class="stat-cell">
+          <div class="stat-num num">0</div>
+          <div class="stat-label">Prompt-only security walls</div>
+          <div class="stat-detail">Every control enforced in Rust and SQL triggers</div>
+        </div>
       </div>
+    </div>
+  </section>
 
-      <div class="bento">
-        <article class="card">
-          <div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 4v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7l8-4z"/></svg></div>
-          <h3>Mechanical Claim Verification</h3>
-          <p>Locates supporting quotes in stored sources despite whitespace/formatting differences, normalizes scales (<code>$2.1B</code> vs <code>$2,100M</code>), and recomputes derived margins and ratios in code.</p>
-          <div class="card-tags"><span class="tag">evidence.rs</span><span class="tag">formula.rs</span><span class="tag">citation gate</span></div>
+  <!-- EDITORIAL WORKFLOW PHOTOGRAPHY STRIP -->
+  <section class="sec" id="workflows">
+    <div class="wrap">
+      <h2 class="display-left">How investment teams<br>are running Cadre</h2>
+      <div class="photo-grid">
+        <article class="pcard">
+          <img src="./assets/card-coverage.jpg" alt="Minimalist dark walnut investment research desk" loading="lazy">
+          <div class="pcard-copy">
+            <h3>Fundamental Coverage</h3>
+            <p>EDGAR 10-Q ingestion, citation-gated memos, and independent Opus review</p>
+          </div>
         </article>
-
-        <article class="card">
-          <div class="card-ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.2 7.2L10.8 15.8M15.8 7.2L13.2 15.8M8.5 6h7"/></svg></div>
-          <h3>Bitemporal World Model</h3>
-          <p>Typed entity and supply-chain graph, full-text searchable source store, and point-in-time <code>as_of</code> metrics with native SEC EDGAR filings and XBRL facts — zero look-ahead bias.</p>
-          <div class="card-tags"><span class="tag">edgar_xbrl_facts</span><span class="tag">as_of queries</span><span class="tag">supply graph</span></div>
+        <article class="pcard">
+          <img src="./assets/card-signals.jpg" alt="Cognac leather chair beside dark walnut archival cabinets" loading="lazy">
+          <div class="pcard-copy">
+            <h3>Signals &amp; Kill Criteria</h3>
+            <p>Event-driven triggers, thesis breach escalation, and Brier forecast scoring</p>
+          </div>
         </article>
-
-        <article class="card">
-          <div class="card-ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg></div>
-          <h3>Always-On Coverage &amp; Kill Criteria</h3>
-          <p>Signals fire cooldown-guarded triggers and wake agents via Postgres <code>LISTEN/NOTIFY</code>. Theses carry quantitative kill criteria that auto-open priority Opus reviews on breach.</p>
-          <div class="card-tags"><span class="tag">LISTEN/NOTIFY</span><span class="tag">create_subtasks</span><span class="tag">cadre brief</span></div>
+        <article class="pcard">
+          <img src="./assets/card-risk.jpg" alt="Evening private investment firm lounge overlooking city" loading="lazy">
+          <div class="pcard-copy">
+            <h3>Portfolio Risk</h3>
+            <p>Margin-call drawdown, ADV exit liquidity, options stress, and 13D/13G proposals</p>
+          </div>
         </article>
-
-        <article class="card">
-          <div class="card-ic violet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 17l6-6 4 4 8-8"/><path d="M14 7h7v7"/></svg></div>
-          <h3>Calibration &amp; Model Routing</h3>
-          <p>Agents log dated point/interval and probability forecasts that auto-resolve against published metrics. Track Brier scores and 80% interval coverage by role and model to route work empirically.</p>
-          <div class="card-tags"><span class="tag">make_forecast</span><span class="tag">Brier score</span><span class="tag">model routing</span></div>
-        </article>
-
-        <article class="card">
-          <div class="card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></div>
-          <h3>Portfolio Risk &amp; Trade Proposals</h3>
-          <p>Computes gross/net leverage, theme concentration, 1/5/20-day ADV exit liquidity, delta-gamma-vega stress scenarios, and correlated drawdown to margin call. Agents propose with 13D/13G flags; humans decide.</p>
-          <div class="card-tags"><span class="tag">risk_report</span><span class="tag">propose_position</span><span class="tag">13D/13G flags</span></div>
-        </article>
-
-        <article class="card">
-          <div class="card-ic red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
-          <h3>Institutional Security &amp; Audit</h3>
-          <p>Token-based restricted screening expanded to tickers and subsidiaries, MNPI ingestion flags, quarantined-reader taint, wall crossings, per-person RBAC tokens, and a hash-chained WORM audit sink.</p>
-          <div class="card-tags"><span class="tag">RBAC + Wall Cross</span><span class="tag">Docker/K8s</span><span class="tag">Bedrock/Vertex</span></div>
+        <article class="pcard">
+          <img src="./assets/card-compliance.jpg" alt="Smoked oak and travertine conference table detail" loading="lazy">
+          <div class="pcard-copy">
+            <h3>Compliance &amp; Audit</h3>
+            <p>Restricted ticker/subsidiary screens, wall crossings, and WORM hash chains</p>
+          </div>
         </article>
       </div>
     </div>
   </section>
 
-  <!-- INTERACTIVE ARCHITECTURE -->
+  <!-- ARCHITECTURE + QUICKSTART -->
   <section class="sec" id="architecture">
     <div class="wrap">
-      <div class="sec-head">
-        <div class="eyebrow">Systems Architecture</div>
-        <h2>Five focused Rust crates. One Postgres source of truth.</h2>
-        <p>
-          Agents are disposable; tasks, evidence, and step checkpoints are durable. Click any layer to inspect its invariants and source modules.
-        </p>
-      </div>
+      <h2 class="display-left">Five Rust crates.<br>One Postgres source of truth.</h2>
+      <p class="sec-lead">
+        Agents are disposable; tasks, evidence, step checkpoints, and audit chains are durable. Select a layer to inspect its guarantees and source modules.
+      </p>
 
-      <div class="arch-grid">
-        <div class="arch-layers" role="tablist" aria-label="Architecture layers">
-          <button class="arch-layer active" data-layer="control">
-            <span class="arch-num">01</span>
-            <span class="arch-meta"><strong>Control Room, API &amp; CLI</strong><span>Web UI, operator RBAC, Prometheus metrics, brief &amp; eval runner</span></span>
-            <span class="arch-crate">cadre</span>
+      <div class="arch-wrap">
+        <div class="arch-list" role="tablist" aria-label="System architecture layers">
+          <button class="arch-btn active" data-layer="control">
+            <span class="anum">01</span>
+            <span class="aname">Control Room, API &amp; CLI</span>
+            <span class="acrate">cadre</span>
           </button>
-          <button class="arch-layer" data-layer="board">
-            <span class="arch-num">02</span>
-            <span class="arch-meta"><strong>Task Board, World Model &amp; Audit Chain</strong><span>Atomic SKIP LOCKED claims, bitemporal metrics, hash-chained events</span></span>
-            <span class="arch-crate">cadre-store</span>
+          <button class="arch-btn" data-layer="board">
+            <span class="anum">02</span>
+            <span class="aname">Task Board, World Model &amp; Audit Chain</span>
+            <span class="acrate">cadre-store</span>
           </button>
-          <button class="arch-layer" data-layer="runtime">
-            <span class="arch-num">03</span>
-            <span class="arch-meta"><strong>Orchestrator &amp; Durable Agent Loop</strong><span>Step replay, clean context handoffs, merge queue, webhook delivery</span></span>
-            <span class="arch-crate">cadre-agent</span>
+          <button class="arch-btn" data-layer="runtime">
+            <span class="anum">03</span>
+            <span class="aname">Orchestrator &amp; Durable Agent Loop</span>
+            <span class="acrate">cadre-agent</span>
           </button>
-          <button class="arch-layer" data-layer="gateway">
-            <span class="arch-num">04</span>
-            <span class="arch-meta"><strong>Model, Tool &amp; Sandbox Gateways</strong><span>Anthropic/Bedrock/Vertex, EDGAR, MCP stdio, Docker isolation</span></span>
-            <span class="arch-crate">cadre-gateway</span>
+          <button class="arch-btn" data-layer="gateway">
+            <span class="anum">04</span>
+            <span class="aname">Model, Tool &amp; Sandbox Gateways</span>
+            <span class="acrate">cadre-gateway</span>
           </button>
-          <button class="arch-layer" data-layer="core">
-            <span class="arch-num">05</span>
-            <span class="arch-meta"><strong>Deterministic Verification &amp; Risk Core</strong><span>Quote/formula checker, entity screener, MNPI detector, options risk</span></span>
-            <span class="arch-crate">cadre-core</span>
+          <button class="arch-btn" data-layer="core">
+            <span class="anum">05</span>
+            <span class="aname">Verification, Screening &amp; Risk Core</span>
+            <span class="acrate">cadre-core</span>
           </button>
         </div>
 
-        <aside class="arch-detail" id="archDetail">
-          <!-- Populated dynamically by app.js -->
-        </aside>
-      </div>
-    </div>
-  </section>
-
-  <!-- COMPARISON -->
-  <section class="sec" id="compare">
-    <div class="wrap">
-      <div class="sec-head">
-        <div class="eyebrow">Why Not Another Python Wrapper</div>
-        <h2>Engineered for desks where a hallucinated basis point costs millions.</h2>
+        <div class="arch-panel" id="archPanel">
+          <!-- Populated by app.js -->
+        </div>
       </div>
 
-      <div class="comp-wrap">
-        <table class="comp">
-          <thead>
-            <tr>
-              <th>Dimension</th>
-              <th>Typical Agent Frameworks</th>
-              <th class="cadre-col">cadre</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Numerical Accuracy</td>
-              <td><span class="no-mark">×</span> Prompted to "cite sources carefully"; unverified numbers slip through</td>
-              <td><span class="ok-mark">✓</span> Deterministic Rust gate verifies every quote, unit scale, and derived formula before review</td>
-            </tr>
-            <tr>
-              <td>MNPI &amp; Prompt Injection</td>
-              <td><span class="no-mark">×</span> System prompt warnings; unrestricted external HTTP/tool calls</td>
-              <td><span class="ok-mark">✓</span> Monotonic classification labels, quarantined-reader taint lockout, expanded restricted-entity screening</td>
-            </tr>
-            <tr>
-              <td>Durability &amp; Crash Recovery</td>
-              <td><span class="no-mark">×</span> In-memory Python loops lost on restart; duplicate side effects</td>
-              <td><span class="ok-mark">✓</span> Step-checkpointed Postgres replay, atomic <code>SKIP LOCKED</code> leases, clean context handoffs</td>
-            </tr>
-            <tr>
-              <td>Budget &amp; Runaway Control</td>
-              <td><span class="no-mark">×</span> Post-hoc billing surprises; no nested ceilings</td>
-              <td><span class="ok-mark">✓</span> Transactional <code>subtask → parent → project</code> rollups before every call + instant kill switch</td>
-            </tr>
-            <tr>
-              <td>Audit &amp; Books-and-Records</td>
-              <td><span class="no-mark">×</span> Ephemeral console logs or third-party SaaS traces</td>
-              <td><span class="ok-mark">✓</span> Append-only Postgres trigger, SHA-256 hash chain, local WORM sink, CSV/JSONL export</td>
-            </tr>
-            <tr>
-              <td>Data Residency</td>
-              <td><span class="no-mark">×</span> Hardwired to single hosted cloud endpoint</td>
-              <td><span class="ok-mark">✓</span> Self-hosted Rust binary with Anthropic, Amazon Bedrock, and Google Vertex AI providers + K8s manifests</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </section>
-
-  <!-- QUICKSTART -->
-  <section class="sec" id="quickstart">
-    <div class="wrap">
-      <div class="sec-head">
-        <div class="eyebrow">Deploy Anywhere</div>
-        <h2>From clone to live Control Room in under a minute.</h2>
-        <p>Zero API spend required to run the full mock research desk and 82 Postgres-backed integration tests. Switch to Claude, Bedrock, or Vertex with one environment variable.</p>
-      </div>
-
-      <div class="term-shell">
-        <div class="term-top">
-          <div class="term-tabs" role="tablist">
-            <button class="ttab active" data-term="local">Local Control Room (0 tokens)</button>
-            <button class="ttab" data-term="claude">Live Claude / Bedrock / Vertex</button>
-            <button class="ttab" data-term="k8s">Kubernetes + WORM Audit</button>
+      <div class="qs-box" id="quickstart">
+        <div class="qs-bar">
+          <div class="qs-tabs" role="tablist" aria-label="Deployment modes">
+            <button class="qtab active" data-term="local">Local Control Room (0 tokens)</button>
+            <button class="qtab" data-term="claude">Anthropic / Bedrock / Vertex</button>
+            <button class="qtab" data-term="k8s">Kubernetes + WORM Audit</button>
           </div>
-          <button class="copy-mini" id="termCopyBtn">Copy snippet</button>
+          <button class="qs-copy" id="qsCopy">Copy</button>
         </div>
-        <pre class="term-pre" id="termCode"></pre>
+        <pre class="qs-pre" id="qsPre"></pre>
       </div>
     </div>
   </section>
 
-  <!-- FINAL CTA -->
-  <section class="sec" style="padding-top:40px;border-top:0">
+  <!-- 3x2 MONOCHROME SECURITY MATRIX -->
+  <section class="sec" id="security">
     <div class="wrap">
-      <div class="cta-box">
-        <div class="eyebrow" style="justify-content:center">Open Source · MIT License</div>
-        <h2>Inspect every line. Self-host on your own VPC.</h2>
-        <p>No SaaS lock-in, no opaque telemetry, and every architectural trade-off documented transparently alongside the code.</p>
-        <div class="hero-actions" style="margin-top:26px">
-          <a class="btn gold" href="./docs/getting-started.html">Get Started Guide →</a>
-          <a class="btn" href="./docs/">Full Documentation</a>
-          <a class="btn" href="https://github.com/ncvedi/cadre" target="_blank" rel="noopener">View Source on GitHub</a>
+      <h2 class="display-center">Built for the world’s most<br>demanding institutions</h2>
+
+      <div class="sec-matrix">
+        <div class="sec-cell">
+          <svg class="sec-emblem" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="m1" x1="12" y1="8" x2="60" y2="64" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#D7D4CE"/><stop offset="0.45" stop-color="#4A4947"/><stop offset="1" stop-color="#171616"/>
+              </linearGradient>
+            </defs>
+            <path d="M36 9L57 18V35C57 49.5 47.8 59.5 36 63C24.2 59.5 15 49.5 15 35V18L36 9Z" fill="url(#m1)" stroke="#6C6A67" stroke-width="1.2"/>
+            <path d="M36 14.5L52 21.5V35C52 46.5 44.8 54.6 36 57.5V14.5Z" fill="#0E0B0B" fill-opacity="0.55"/>
+          </svg>
+          <h3>MNPI Information Barriers</h3>
+          <p>Monotonic classification labels, clearance filtering, and audited wall crossings</p>
         </div>
+
+        <div class="sec-cell">
+          <svg class="sec-emblem" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="m2" x1="16" y1="10" x2="56" y2="62" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#D7D4CE"/><stop offset="0.5" stop-color="#444342"/><stop offset="1" stop-color="#141313"/>
+              </linearGradient>
+            </defs>
+            <rect x="18" y="31" width="36" height="29" rx="4" fill="url(#m2)" stroke="#6C6A67" stroke-width="1.2"/>
+            <path d="M25 31V23C25 16.925 29.925 12 36 12C42.075 12 47 16.925 47 23V31" stroke="#B8B4AD" stroke-width="3.2" stroke-linecap="round"/>
+            <rect x="34.2" y="41" width="3.6" height="9" rx="1.8" fill="#0E0B0B"/>
+          </svg>
+          <h3>Quarantined Taint Lockout</h3>
+          <p>Untrusted reads permanently lock external egress — even against human approval</p>
+        </div>
+
+        <div class="sec-cell">
+          <svg class="sec-emblem" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="m3" x1="12" y1="12" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#D7D4CE"/><stop offset="0.5" stop-color="#474544"/><stop offset="1" stop-color="#151414"/>
+              </linearGradient>
+            </defs>
+            <circle cx="36" cy="36" r="25" fill="url(#m3)" stroke="#6C6A67" stroke-width="1.2"/>
+            <ellipse cx="36" cy="36" rx="11.5" ry="25" stroke="#0E0B0B" stroke-width="2.2"/>
+            <path d="M12 36H60M15.5 24.5H56.5M15.5 47.5H56.5" stroke="#0E0B0B" stroke-width="2.2"/>
+          </svg>
+          <h3>Restricted-Entity Screening</h3>
+          <p>Token-boundary screening expanded across tickers, aliases, and subsidiaries</p>
+        </div>
+
+        <div class="sec-cell">
+          <svg class="sec-emblem" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="m4" x1="14" y1="14" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#D7D4CE"/><stop offset="0.5" stop-color="#484746"/><stop offset="1" stop-color="#151414"/>
+              </linearGradient>
+            </defs>
+            <rect x="13" y="15" width="46" height="11" rx="2.5" fill="url(#m4)" stroke="#6C6A67" stroke-width="1.1"/>
+            <rect x="13" y="30.5" width="46" height="11" rx="2.5" fill="url(#m4)" stroke="#6C6A67" stroke-width="1.1"/>
+            <rect x="13" y="46" width="46" height="11" rx="2.5" fill="url(#m4)" stroke="#6C6A67" stroke-width="1.1"/>
+            <path d="M36 26V30.5M36 41.5V46" stroke="#B8B4AD" stroke-width="2"/>
+          </svg>
+          <h3>SHA-256 WORM Audit Chain</h3>
+          <p>Append-only Postgres trigger, cryptographic event sealing, and write-once sink</p>
+        </div>
+
+        <div class="sec-cell">
+          <svg class="sec-emblem" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="m5" x1="14" y1="12" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#D7D4CE"/><stop offset="0.5" stop-color="#464544"/><stop offset="1" stop-color="#141313"/>
+              </linearGradient>
+            </defs>
+            <polygon points="36,10 59,23 59,49 36,62 13,49 13,23" fill="url(#m5)" stroke="#6C6A67" stroke-width="1.2"/>
+            <path d="M36 10V36M59 23L36 36M13 23L36 36M36 36V62" stroke="#0E0B0B" stroke-width="2"/>
+          </svg>
+          <h3>Zero-Network Sandboxes</h3>
+          <p>Docker --network=none --cap-drop=ALL, symlink guards, and K8s NetworkPolicy</p>
+        </div>
+
+        <div class="sec-cell">
+          <svg class="sec-emblem" viewBox="0 0 72 72" fill="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="m6" x1="14" y1="14" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#D7D4CE"/><stop offset="0.5" stop-color="#454443"/><stop offset="1" stop-color="#151414"/>
+              </linearGradient>
+            </defs>
+            <rect x="14" y="14" width="44" height="44" rx="6" fill="url(#m6)" stroke="#6C6A67" stroke-width="1.2"/>
+            <rect x="24" y="24" width="24" height="24" rx="2" fill="#0E0B0B" stroke="#8C8984" stroke-width="1.2"/>
+            <circle cx="36" cy="36" r="4" fill="#D7D4CE"/>
+          </svg>
+          <h3>VPC Data Residency</h3>
+          <p>Self-hosted binary with Anthropic, Amazon Bedrock, and Google Vertex AI providers</p>
+        </div>
+      </div>
+
+      <p class="sec-footnote">Per-person SHA-256 operator tokens · Role-based clearances · MIT open-source · Zero external telemetry</p>
+    </div>
+  </section>
+
+  <!-- CLOSING -->
+  <section class="closing">
+    <div class="wrap">
+      <h2 class="display-center">Inspect every line.<br>Deploy on your own VPC.</h2>
+      <p class="closing-sub">Open-source Rust and Postgres, documented transparently alongside every invariant.</p>
+      <div class="hero-cta" style="margin-top:0">
+        <a class="btn btn-cobalt" href="./docs/getting-started.html">Get started</a>
+        <a class="btn btn-outline" href="./docs/">Read documentation</a>
       </div>
     </div>
   </section>
@@ -366,30 +417,27 @@
 
 <footer class="footer">
   <div class="wrap">
-    <div class="footer-in">
-      <div>
-        <div class="brand" style="font-size:15px">
-          <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden="true">
-            <rect width="32" height="32" rx="7" fill="#131a28" stroke="rgba(255,255,255,0.16)"/>
-            <rect x="6.5" y="7.5" width="19" height="3.2" rx="1.4" fill="#d4a853"/>
-            <rect x="6.5" y="14.4" width="13.5" height="3.2" rx="1.4" fill="#5b8cff"/>
-            <rect x="6.5" y="21.3" width="17" height="3.2" rx="1.4" fill="#2ec486"/>
-          </svg>
-          <span>cadre</span>
-        </div>
-        <p class="disclaimer">
-          MIT Licensed open-source software. Cadre is an independent project and is not affiliated with or endorsed by any investment firm or model provider.
-        </p>
-      </div>
-      <div class="footer-links">
+    <div class="footer-row">
+      <a class="brand" href="#" style="font-size:16px">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="3.2" rx="0.8" fill="#F4F1EB"/>
+          <rect x="2" y="10.4" width="13.5" height="3.2" rx="0.8" fill="#A5AFC0"/>
+          <rect x="2" y="17.8" width="17.5" height="3.2" rx="0.8" fill="#F4F1EB"/>
+        </svg>
+        <span>Cadre</span>
+      </a>
+      <nav class="footer-links" aria-label="Footer">
         <a href="./docs/">Documentation</a>
         <a href="./docs/architecture.html">Architecture</a>
         <a href="./docs/security-and-compliance.html">Security</a>
         <a href="./docs/research-and-decisions.html">Research OS</a>
         <a href="./docs/operations.html">Operations</a>
         <a href="https://github.com/ncvedi/cadre" target="_blank" rel="noopener">GitHub</a>
-      </div>
+      </nav>
     </div>
+    <p class="footer-note">
+      MIT Licensed open-source software. Cadre is an independent project and is not affiliated with or endorsed by any investment firm or model provider.
+    </p>
   </div>
 </footer>
 
